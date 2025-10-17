@@ -21,7 +21,7 @@
     header .brand{font-weight:700;letter-spacing:.3px}
     header .spacer{flex:1}
     header button{background:transparent;border:1px solid var(--border);color:var(--fg);padding:6px 10px;border-radius:8px;cursor:pointer}
-    .container{display:grid;grid-template-columns:260px 1fr 320px;gap:12px;padding:12px;height:calc(100vh - var(--header-h));align-items:start;box-sizing:border-box}
+    .container{display:grid;grid-template-columns:var(--left-w,260px) 1fr var(--right-w,320px);gap:12px;padding:12px;height:calc(100vh - var(--header-h));align-items:start;box-sizing:border-box}
     aside, main, .right{background:var(--panel);border:1px solid var(--border);border-radius:12px;min-height:0}
     /* 左/右侧栏：保持在视口内，独立滚动，不随中间区域滚动 */
     aside{padding:10px;overflow:auto;position:sticky;top:0;align-self:start;max-height:100%}
@@ -48,6 +48,8 @@
     .step-h .title{font-weight:600;flex:1}
     .step-b{padding:10px;border-top:1px solid var(--border)}
     .step-b > * + *{margin-top:8px}
+    .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid var(--border);border-radius:6px;background:#0000;color:var(--muted);cursor:pointer}
+    .group-b.hide{display:none}
     .out{white-space:pre-wrap;background:rgba(148,163,184,.08);padding:8px;border-radius:8px;min-height:40px}
     .preview{white-space:pre-wrap;background:#0000;border:1px dashed var(--border);padding:8px;border-radius:8px}
     .hl{background:rgba(96,165,250,.2);border-radius:4px;padding:0 2px}
@@ -70,6 +72,13 @@
       body.show-right .right{transform:translateX(0)}
       .mobile-close{display:inline-block;position:sticky;top:0;z-index:7}
       main{min-height:calc(100vh - 76px)}
+    }
+    /* 桌面端侧栏收起 */
+    @media (min-width: 981px){
+      body.collapse-left .container{grid-template-columns:0 1fr var(--right-w,320px)}
+      body.collapse-right .container{grid-template-columns:var(--left-w,260px) 1fr 0}
+      body.collapse-left aside{display:none}
+      body.collapse-right .right{display:none}
     }
   </style>
   <script type="application/ld+json">{
@@ -102,20 +111,25 @@
       <div class="row"><button class="btn" id="exportBtn">导出 JSON</button><button class="btn" id="importBtn">导入 JSON</button></div>
       <input type="file" id="fileInput" accept="application/json" class="hide" />
       <div class="sep"></div>
-      <h2>全局配置</h2>
-      <label class="tiny">Base URL</label><input id="g_base" placeholder="https://api.openai.com/v1" />
-      <label class="tiny">API Key</label><input id="g_key" placeholder="sk-..." />
-      <div class="labelbar"><label class="tiny">模型</label><button class="btn" id="fetchModels">拉取模型</button></div>
-      <select id="g_model"></select>
-      <label class="tiny">temperature</label><input id="g_temp" type="number" step="0.1" min="0" max="2" />
-      <label class="tiny">top_p</label><input id="g_topp" type="number" step="0.05" min="0" max="1" />
-      <label class="tiny">max_tokens</label><input id="g_max" type="number" min="1" />
-      <label class="tiny">JSON 输出</label><select id="g_json"><option value="off">关闭</option><option value="json">json_object</option></select>
-      <label class="tiny">全局变量 (JSON)</label>
-      <textarea id="g_vars" placeholder='{"user":"Alice"}'></textarea>
-      <label class="tiny">全局变量（可视化）</label>
-      <div id="g_varlist" class="list"></div>
-      <button class="btn" id="g_var_add">添加变量</button>
+      <div class="labelbar"><h2 style="margin:1rem 0 .5rem;font-size:var(--fs-h2);color:var(--muted)">全局 AI 参数配置</h2><button class="icon-btn" id="fold_g_ai" aria-label="展开/收起">▾</button></div>
+      <div id="g_ai_box" class="group-b">
+        <label class="tiny">Base URL</label><input id="g_base" placeholder="https://api.openai.com/v1" />
+        <label class="tiny">API Key</label><input id="g_key" placeholder="sk-..." />
+        <div class="labelbar"><label class="tiny">模型</label><button class="btn" id="fetchModels">拉取模型</button></div>
+        <select id="g_model"></select>
+        <label class="tiny">temperature</label><input id="g_temp" type="number" step="0.1" min="0" max="2" />
+        <label class="tiny">top_p</label><input id="g_topp" type="number" step="0.05" min="0" max="1" />
+        <label class="tiny">max_tokens</label><input id="g_max" type="number" min="1" />
+        <label class="tiny">JSON 输出</label><select id="g_json"><option value="off">关闭</option><option value="json">json_object</option></select>
+      </div>
+      <div class="labelbar"><h2 style="margin:1rem 0 .5rem;font-size:var(--fs-h2);color:var(--muted)">全局变量配置</h2><button class="icon-btn" id="fold_g_vars" aria-label="展开/收起">▾</button></div>
+      <div id="g_vars_box" class="group-b">
+        <label class="tiny">全局变量 (JSON)</label>
+        <textarea id="g_vars" placeholder='{"user":"Alice"}'></textarea>
+        <label class="tiny">全局变量（可视化）</label>
+        <div id="g_varlist" class="list"></div>
+        <button class="btn" id="g_var_add">添加变量</button>
+      </div>
     </aside>
 
     <main>
@@ -126,25 +140,30 @@
 
     <div class="right" id="right">
       <button class="btn mobile-close" id="closeRight">收起</button>
-      <h2>节点配置</h2>
-      <div class="tiny">留空则继承全局配置</div>
-      <label class="tiny">节点名称</label><input id="p_name" />
-      <label class="tiny">节点 ID</label><input id="p_id" />
-      <label class="tiny">Base URL</label><input id="p_base" />
-      <label class="tiny">API Key</label><input id="p_key" />
-      <div class="labelbar"><label class="tiny">模型</label><button class="btn" id="fetchModelsP">拉取模型</button></div>
-      <select id="p_model"></select>
-      <label class="tiny">temperature</label><input id="p_temp" type="number" step="0.1" min="0" max="2" />
-      <label class="tiny">top_p</label><input id="p_topp" type="number" step="0.05" min="0" max="1" />
-      <label class="tiny">max_tokens</label><input id="p_max" type="number" min="1" />
-      <label class="tiny">JSON 输出</label><select id="p_json"><option value="">继承</option><option value="off">关闭</option><option value="json">json_object</option></select>
-      <label class="tiny">结构化格式提示/Schema</label>
-      <textarea id="p_schema" placeholder='{"type":"object","properties":{"answer":{"type":"string"}}}'></textarea>
-      <label class="tiny">局部变量 (JSON)</label>
-      <textarea id="p_vars" placeholder='{"topic":"旅行"}'></textarea>
-      <label class="tiny">局部变量（可视化）</label>
-      <div id="p_varlist" class="list"></div>
-      <button class="btn" id="p_var_add">添加变量</button>
+      <div class="labelbar"><h2 style="margin:1rem 0 .5rem;font-size:var(--fs-h2);color:var(--muted)">节点配置</h2><button class="icon-btn" id="fold_p_cfg" aria-label="展开/收起">▾</button></div>
+      <div id="p_cfg_box" class="group-b">
+        <div class="tiny">留空则继承全局配置</div>
+        <label class="tiny">节点名称</label><input id="p_name" />
+        <label class="tiny">节点 ID</label><input id="p_id" />
+        <label class="tiny">Base URL</label><input id="p_base" />
+        <label class="tiny">API Key</label><input id="p_key" />
+        <div class="labelbar"><label class="tiny">模型</label><button class="btn" id="fetchModelsP">拉取模型</button></div>
+        <select id="p_model"></select>
+        <label class="tiny">temperature</label><input id="p_temp" type="number" step="0.1" min="0" max="2" />
+        <label class="tiny">top_p</label><input id="p_topp" type="number" step="0.05" min="0" max="1" />
+        <label class="tiny">max_tokens</label><input id="p_max" type="number" min="1" />
+        <label class="tiny">JSON 输出</label><select id="p_json"><option value="">继承</option><option value="off">关闭</option><option value="json">json_object</option></select>
+        <label class="tiny">结构化格式提示/Schema</label>
+        <textarea id="p_schema" placeholder='{"type":"object","properties":{"answer":{"type":"string"}}}'></textarea>
+      </div>
+      <div class="labelbar"><h2 style="margin:1rem 0 .5rem;font-size:var(--fs-h2);color:var(--muted)">局部变量</h2><button class="icon-btn" id="fold_p_vars" aria-label="展开/收起">▾</button></div>
+      <div id="p_vars_box" class="group-b">
+        <label class="tiny">局部变量 (JSON)</label>
+        <textarea id="p_vars" placeholder='{"topic":"旅行"}'></textarea>
+        <label class="tiny">局部变量（可视化）</label>
+        <div id="p_varlist" class="list"></div>
+        <button class="btn" id="p_var_add">添加变量</button>
+      </div>
     </div>
   </div>
 
@@ -175,7 +194,15 @@
     const int = v=> (v===''||v==null?undefined:parseInt(v));
     const val = (v,f)=> (v===''||v==null?f:v);
 
-    function render(){ document.documentElement.classList.toggle('light', state.theme==='light'); renderFlows(); renderModelsSelects(); renderSteps(); renderRight(); renderGraph(); ls.save(state); }
+    function ensureUIState(){ state.ui = state.ui || {}; const u=state.ui; if(u.g_ai==null) u.g_ai=false; if(u.g_vars==null) u.g_vars=false; if(u.p_cfg==null) u.p_cfg=false; if(u.p_vars==null) u.p_vars=false; }
+    function syncFolds(){ ensureUIState(); const u=state.ui;
+      const gAiBox=$('#g_ai_box'); if(gAiBox) gAiBox.classList.toggle('hide', !!u.g_ai); const b1=$('#fold_g_ai'); if(b1) b1.textContent=u.g_ai?'▸':'▾';
+      const gVarsBox=$('#g_vars_box'); if(gVarsBox) gVarsBox.classList.toggle('hide', !!u.g_vars); const b2=$('#fold_g_vars'); if(b2) b2.textContent=u.g_vars?'▸':'▾';
+      const pCfgBox=$('#p_cfg_box'); if(pCfgBox) pCfgBox.classList.toggle('hide', !!u.p_cfg); const b3=$('#fold_p_cfg'); if(b3) b3.textContent=u.p_cfg?'▸':'▾';
+      const pVarsBox=$('#p_vars_box'); if(pVarsBox) pVarsBox.classList.toggle('hide', !!u.p_vars); const b4=$('#fold_p_vars'); if(b4) b4.textContent=u.p_vars?'▸':'▾';
+    }
+
+    function render(){ document.documentElement.classList.toggle('light', state.theme==='light'); renderFlows(); renderModelsSelects(); renderSteps(); renderRight(); renderGraph(); syncFolds(); ls.save(state); }
 
     function renderFlows(){ const box=$('#flows'); box.innerHTML=''; currentFlow()|| (state.workflows.push({id:uid(),name:'工作流',globals:{},steps:[]}), state.current=state.workflows.length-1);
       state.workflows.forEach((w,i)=>{ const it=document.createElement('div'); it.className='item'+(i===state.current?' sel':''); it.innerHTML=`<div style="flex:1"><input value="${w.name}" data-i="${i}"/></div><span class="tag">${w.steps.length} 步</span>`; box.appendChild(it); it.addEventListener('input',e=>{ state.workflows[i].name=e.target.value; ls.save(state); }); it.addEventListener('click',e=>{ if(e.target.tagName!=='INPUT'){ state.current=i; render(); } }); });
@@ -186,20 +213,24 @@
 
     function renderModelsSelects(){ const opts = ['<option value="">(手动填写或选择)</option>'].concat(state.models.map(m=>`<option>${m}</option>`)).join(''); $('#g_model').innerHTML=opts; $('#p_model').innerHTML='<option value="">继承</option>'+state.models.map(m=>`<option>${m}</option>`).join(''); }
 
-    function renderSteps(){ const box=$('#steps'); box.innerHTML=''; const wf=currentFlow(); if (0 == wf.steps.length) { addStep(); }; wf.steps.forEach((s,idx)=>{ const step=document.createElement('div'); step.className='step'; step.id = 'step_'+s.id; const cfg=mergeCfg(s); step.innerHTML=`
-        <div class="step-h"><span class="title">${s.name||s.id}</span>
+    function renderSteps(){ const box=$('#steps'); box.innerHTML=''; const wf=currentFlow(); if (0 == wf.steps.length) { addStep(); }; wf.steps.forEach((s,idx)=>{ const step=document.createElement('div'); step.className='step'; step.id = 'step_'+s.id; const cfg=mergeCfg(s); const folded=!!s.folded; const varFolded=!!s.varFolded; const outFolded=!!s.outFolded; step.innerHTML=`
+        <div class="step-h"><button class="icon-btn" data-act="foldStep" aria-label="展开/收起">${folded?'▸':'▾'}</button><span class="title">${s.name||s.id}</span>
           <span class="pill"><span class="tag">${s.id}</span><span class="tag">模型:${cfg.model||'未设'}</span></span>
           <button class="btn" data-act="run">运行</button>
           <button class="btn warn" data-act="stop">停止</button>
         </div>
-        <div class="step-b">
+        <div class="step-b${folded?' hide':''}">
           <label class="tiny">Prompt (支持 {{var}} / {{stepId}} )</label>
           <textarea data-k="prompt">${s.prompt||''}</textarea>
-          <div class="tiny">变量预览 & 校验</div>
-          <pre class="preview">${hlVars(previewPrompt(s))}</pre>
-          <div class="tiny">输出</div>
-          <div class="outbar"><span class="tag">流式</span><span class="tiny" id="wc_${s.id}"></span></div>
-          <div class="out" id="out_${s.id}">${s.out||''}</div>
+          <div class="labelbar"><label class="tiny">变量预览 & 校验</label><button class="icon-btn" data-act="foldVar" aria-label="收起/展开">${varFolded?'▸':'▾'}</button></div>
+          <div class="group-b ${varFolded?'hide':''}" data-part="var">
+            <pre class="preview">${hlVars(previewPrompt(s))}</pre>
+          </div>
+          <div class="labelbar"><label class="tiny">输出</label><button class="icon-btn" data-act="foldOut" aria-label="收起/展开">${outFolded?'▸':'▾'}</button></div>
+          <div class="group-b ${outFolded?'hide':''}" data-part="out">
+            <div class="outbar"><span class="tag">流式</span><span class="tiny" id="wc_${s.id}"></span></div>
+            <div class="out" id="out_${s.id}">${s.out||''}</div>
+          </div>
           <div class="sep"></div>
           <div class="tiny">分支 (满足 when 则跳转)</div>
           <div class="list" id="edges_${s.id}"></div>
@@ -227,8 +258,10 @@
       if (header) header.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
         selectStep(idx);
-        step.querySelector('.step-b')?.classList.toggle('hide');
       });
+      step.querySelector('[data-act="foldStep"]').onclick=()=>{ s.folded=!s.folded; ls.save(state); const b=step.querySelector('.step-b'); if(b){ b.classList.toggle('hide', !!s.folded); } const t=step.querySelector('[data-act="foldStep"]'); if(t){ t.textContent = s.folded?'▸':'▾'; } };
+      step.querySelector('[data-act="foldVar"]').onclick=()=>{ s.varFolded=!s.varFolded; ls.save(state); const g=step.querySelector('[data-part="var"]'); if(g){ g.classList.toggle('hide', !!s.varFolded); } const t=step.querySelector('[data-act="foldVar"]'); if(t){ t.textContent = s.varFolded?'▸':'▾'; } };
+      step.querySelector('[data-act="foldOut"]').onclick=()=>{ s.outFolded=!s.outFolded; ls.save(state); const g=step.querySelector('[data-part="out"]'); if(g){ g.classList.toggle('hide', !!s.outFolded); } const t=step.querySelector('[data-act="foldOut"]'); if(t){ t.textContent = s.outFolded?'▸':'▾'; } };
       step.querySelector('[data-act="delStep"]').onclick=()=>{ if ( 1 < wf.steps.length ) { wf.steps.splice(idx,1); render(); } };
       step.querySelector('[data-act="addEdge"]').onclick=()=>{ s.edges=s.edges||[]; s.edges.push({to:'', when:''}); render(); };
       step.querySelector('[data-act="run"]').onclick=()=>runStep(s);
@@ -343,10 +376,14 @@
 
     // UI chrome
     $('#themeBtn').onclick=()=>{ state.theme = state.theme==='light'? '': 'light'; render(); };
-    $('#toggleLeft').onclick=()=>document.body.classList.toggle('show-left');
-    $('#toggleRight').onclick=()=>document.body.classList.toggle('show-right');
+    $('#toggleLeft').onclick=()=>{ if(innerWidth<=980){ document.body.classList.toggle('show-left'); } else { document.body.classList.toggle('collapse-left'); } };
+    $('#toggleRight').onclick=()=>{ if(innerWidth<=980){ document.body.classList.toggle('show-right'); } else { document.body.classList.toggle('collapse-right'); } };
     $('#closeLeft').onclick=()=>document.body.classList.remove('show-left');
     $('#closeRight').onclick=()=>document.body.classList.remove('show-right');
+    $('#fold_g_ai').onclick=()=>{ ensureUIState(); state.ui.g_ai=!state.ui.g_ai; ls.save(state); syncFolds(); };
+    $('#fold_g_vars').onclick=()=>{ ensureUIState(); state.ui.g_vars=!state.ui.g_vars; ls.save(state); syncFolds(); };
+    $('#fold_p_cfg').onclick=()=>{ ensureUIState(); state.ui.p_cfg=!state.ui.p_cfg; ls.save(state); syncFolds(); };
+    $('#fold_p_vars').onclick=()=>{ ensureUIState(); state.ui.p_vars=!state.ui.p_vars; ls.save(state); syncFolds(); };
 
     // First paint
     render();
