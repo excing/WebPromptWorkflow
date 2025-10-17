@@ -12,20 +12,23 @@
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <style>
-    :root{--bg:#0b0f14;--fg:#e5e7eb;--muted:#94a3b8;--acc:#60a5fa;--panel:#111827;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--border:#1f2937;--fs-base:14px;--fs-small:12px;--fs-h2:14px}
+    :root{--bg:#0b0f14;--fg:#e5e7eb;--muted:#94a3b8;--acc:#60a5fa;--panel:#111827;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--border:#1f2937;--fs-base:14px;--fs-small:12px;--fs-h2:14px;--header-h:52px}
     :root.light{--bg:#ffffff;--fg:#0b0f14;--muted:#475569;--acc:#2563eb;--panel:#f8fafc;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--border:#e2e8f0}
     html,body{height:100%}
     body{margin:0;font:var(--fs-base)/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--fg);background:var(--bg)}
     a{color:var(--acc);text-decoration:none}
-    header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:5}
+    header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:5;min-height:var(--header-h)}
     header .brand{font-weight:700;letter-spacing:.3px}
     header .spacer{flex:1}
     header button{background:transparent;border:1px solid var(--border);color:var(--fg);padding:6px 10px;border-radius:8px;cursor:pointer}
-    .container{display:grid;grid-template-columns:260px 1fr 320px;gap:12px;padding:12px}
-    aside, main, .right{background:var(--panel);border:1px solid var(--border);border-radius:12px;min-height:60vh}
-    aside{padding:10px;overflow:auto}
-    .right{padding:10px;overflow:auto}
-    main{padding:10px;overflow:auto}
+    .container{display:grid;grid-template-columns:260px 1fr 320px;gap:12px;padding:12px;height:calc(100vh - var(--header-h));align-items:start;box-sizing:border-box}
+    aside, main, .right{background:var(--panel);border:1px solid var(--border);border-radius:12px;min-height:0}
+    /* 左/右侧栏：保持在视口内，独立滚动，不随中间区域滚动 */
+    aside{padding:10px;overflow:auto;position:sticky;top:0;align-self:start;max-height:100%}
+    .right{padding:10px;overflow:auto;position:sticky;top:0;align-self:start;max-height:100%}
+    /* 中间区域填满容器高度，自身滚动；工具行固定可见 */
+    main{padding:10px;overflow:auto;height:100%;min-height:0}
+    main > .row{position:sticky;top:0;z-index:2;background:var(--panel);padding-top:4px}
     h2{margin:1rem 0 .5rem;font-size:var(--fs-h2);color:var(--muted)}
     input,select,textarea{width:100%;padding:8px 10px;color:var(--fg);background:#0000;border:1px solid var(--border);border-radius:8px;outline:none;box-sizing: border-box;}
     textarea{min-height:90px;resize:vertical;box-sizing: border-box;}
