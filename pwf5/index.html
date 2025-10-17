@@ -26,12 +26,12 @@
     aside{padding:10px;overflow:auto}
     .right{padding:10px;overflow:auto}
     main{padding:10px;overflow:auto}
-    h2{margin:.6rem 0 .4rem;font-size:var(--fs-h2);color:var(--muted)}
-    input,select,textarea{width:100%;padding:8px 10px;color:var(--fg);background:#0000;border:1px solid var(--border);border-radius:8px;outline:none}
-    textarea{min-height:90px;resize:vertical}
-    .row{display:flex;gap:8px}
+    h2{margin:1rem 0 .5rem;font-size:var(--fs-h2);color:var(--muted)}
+    input,select,textarea{width:100%;padding:8px 10px;color:var(--fg);background:#0000;border:1px solid var(--border);border-radius:8px;outline:none;box-sizing: border-box;}
+    textarea{min-height:90px;resize:vertical;box-sizing: border-box;}
+    .row{display:flex;gap:10px;margin-top:8px}
     .row>*{flex:1}
-    .list{display:flex;flex-direction:column;gap:6px}
+    .list{display:flex;flex-direction:column;gap:10px}
     .item{padding:8px;border:1px solid var(--border);border-radius:10px;display:flex;align-items:center;gap:8px}
     .item.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
     .tiny{font-size:var(--fs-small);color:var(--muted)}
@@ -41,18 +41,21 @@
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .tag{display:inline-flex;align-items:center;padding:2px 6px;border:1px solid var(--border);border-radius:999px;font-size:var(--fs-small);color:var(--muted)}
     .step{border:1px solid var(--border);border-radius:12px;margin-bottom:10px}
-    .step-h{display:flex;align-items:center;gap:8px;padding:8px}
+    .step-h{display:flex;align-items:center;gap:8px;padding:10px}
     .step-h .title{font-weight:600;flex:1}
-    .step-b{padding:8px;border-top:1px solid var(--border)}
+    .step-b{padding:10px;border-top:1px solid var(--border)}
+    .step-b > * + *{margin-top:8px}
     .out{white-space:pre-wrap;background:rgba(148,163,184,.08);padding:8px;border-radius:8px;min-height:40px}
     .preview{white-space:pre-wrap;background:#0000;border:1px dashed var(--border);padding:8px;border-radius:8px}
     .hl{background:rgba(96,165,250,.2);border-radius:4px;padding:0 2px}
     .graph{height:180px;border:1px dashed var(--border);border-radius:8px}
     .hide{display:none}
-    .sep{height:1px;background:var(--border);margin:8px 0}
+    .sep{height:1px;background:var(--border);margin:12px 0}
     .pill{display:inline-flex;gap:6px}
     .outbar{display:flex;align-items:center;gap:6px}
     .labelbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    label.tiny{display:block;margin:8px 0 2px}
+    aside > * + *, .right > * + *, main > * + *{margin-top:6px}
     @media (max-width: 980px){
       .container{grid-template-columns:1fr}
       aside,.right{position:fixed;top:52px;bottom:0;width:min(85vw,360px);transform:translateX(-110%);transition:.2s;z-index:6}
@@ -144,6 +147,7 @@
     const $ = (s, r=document)=>r.querySelector(s);
     const $$ = (s, r=document)=>Array.from(r.querySelectorAll(s));
     const uid = ()=>'s'+Math.random().toString(36).slice(2,9);
+    const freshKey = (obj, base='key')=>{ let i=1; let k=base; const o=obj||{}; while(k in o){ k=base+(i++); } return k; };
     const ls = {
       load(){ try{ return JSON.parse(localStorage.getItem('pw5')||''); }catch{ return null } },
       save(state){ localStorage.setItem('pw5', JSON.stringify(state)); }
@@ -288,6 +292,9 @@
     $('#fetchModels').onclick=()=>fetchModels('g'); $('#fetchModelsP').onclick=()=>fetchModels('p');
     // bind global config changes
     ['g_base','g_key','g_temp','g_topp','g_max','g_json','g_vars'].forEach(id=>{ $('#'+id).addEventListener('input',()=>{ const wf=currentFlow(); wf.globals={ baseURL:$('#g_base').value, apiKey:$('#g_key').value, temperature:num($('#g_temp').value), top_p:num($('#g_topp').value), max_tokens:int($('#g_max').value), json:$('#g_json').value }; wf.gvars = safeJSON($('#g_vars').value)||{}; ls.save(state); if(id==='g_vars'){ renderGlobalVarsList(); } }); });
+    // add variable buttons (global & step)
+    $('#g_var_add').onclick=()=>{ const wf=currentFlow(); const curr=wf.gvars||{}; const nk=freshKey(curr,'var'); const next={...curr,[nk]:''}; wf.gvars=next; $('#g_vars').value=JSON.stringify(next,null,2); renderGlobalVarsList(); ls.save(state); };
+    $('#p_var_add').onclick=()=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; const curr=s.vars||{}; const nk=freshKey(curr,'var'); const next={...curr,[nk]:''}; s.vars=next; $('#p_vars').value=JSON.stringify(next,null,2); renderStepVarsList(); ls.save(state); };
     // bind right panel
     ['p_base','p_key','p_model','p_temp','p_topp','p_max','p_json','p_schema','p_vars'].forEach(id=>{ $('#'+id).addEventListener('input',(ev)=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; s.cfg={ baseURL:$('#p_base').value, apiKey:$('#p_key').value, model:$('#p_model').value, temperature:num($('#p_temp').value), top_p:num($('#p_topp').value), max_tokens:int($('#p_max').value), json:$('#p_json').value||undefined, schema: safeJSON($('#p_schema').value)||undefined }; s.vars = safeJSON($('#p_vars').value)||{}; ls.save(state); if(ev.currentTarget.id==='p_vars'){ renderStepVarsList(); } }); });
 
