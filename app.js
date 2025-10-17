@@ -215,7 +215,7 @@ class PromptWorkflowApp {
         }
     }
 
-    // 运行单个 Prompt
+    // 运行单个 Prompt（支持流式输出）
     async runPrompt(index) {
         const prompt = this.prompts[index];
         if (!prompt) return;
@@ -240,20 +240,35 @@ class PromptWorkflowApp {
                 dangerouslyAllowBrowser: true
             });
 
-            const response = await openai.chat.completions.create({
+            // 使用流式输出
+            const stream = await openai.chat.completions.create({
                 model: config.model,
                 messages: [
                     { role: 'user', content: processedContent }
                 ],
                 temperature: config.temperature,
                 max_tokens: config.max_tokens,
+                stream: true, // 启用流式输出
             });
 
-            const result = response.choices[0].message.content;
-            this.stepResults[index] = result; // 保存步骤结果
-            this.addOutput(`✅ ${prompt.name} 执行成功:\n${result}`, 'success');
+            // 创建一个流式输出项
+            const outputId = this.addStreamingOutput(`✨ ${prompt.name} 正在响应...`, 'streaming');
+            let fullResult = '';
 
-            return result;
+            // 处理流式响应
+            for await (const chunk of stream) {
+                const content = chunk.choices[0]?.delta?.content || '';
+                if (content) {
+                    fullResult += content;
+                    this.updateStreamingOutput(outputId, fullResult);
+                }
+            }
+
+            // 流式输出完成
+            this.finalizeStreamingOutput(outputId, `✅ ${prompt.name} 执行成功`, 'success');
+
+            this.stepResults[index] = fullResult; // 保存步骤结果
+            return fullResult;
         } catch (error) {
             this.addOutput(`❌ ${prompt.name} 执行失败:\n${error.message}`, 'error');
             throw error;
@@ -294,6 +309,54 @@ class PromptWorkflowApp {
             type
         });
         this.renderOutput();
+    }
+
+    // 添加流式输出项
+    addStreamingOutput(title, type = 'streaming') {
+        const timestamp = new Date().toLocaleTimeString();
+        const outputId = Date.now();
+        this.outputs.push({
+            id: outputId,
+            timestamp,
+            title,
+            content: '',
+            type,
+            isStreaming: true
+        });
+        this.renderOutput();
+        return outputId;
+    }
+
+    // 更新流式输出内容
+    updateStreamingOutput(outputId, content) {
+        const output = this.outputs.find(o => o.id === outputId);
+        if (output) {
+            output.content = content;
+            // 只更新这一个输出项，避免整个页面重新渲染
+            this.updateSingleOutput(outputId, content);
+        }
+    }
+
+    // 完成流式输出
+    finalizeStreamingOutput(outputId, title, type = 'success') {
+        const output = this.outputs.find(o => o.id === outputId);
+        if (output) {
+            output.isStreaming = false;
+            output.title = title;
+            output.type = type;
+            this.renderOutput();
+        }
+    }
+
+    // 更新单个输出项（优化性能）
+    updateSingleOutput(outputId, content) {
+        const outputEl = document.querySelector(`[data-output-id="${outputId}"] .output-content`);
+        if (outputEl) {
+            outputEl.textContent = content;
+            // 自动滚动到底部
+            const outputArea = document.getElementById('outputArea');
+            outputArea.scrollTop = outputArea.scrollHeight;
+        }
     }
 
     // 清空输出
@@ -667,14 +730,30 @@ class PromptWorkflowApp {
             return;
         }
 
-        outputEl.innerHTML = this.outputs.map(output => `
-            <div class="output-item">
-                <div class="output-title">
-                    [${output.timestamp}] ${this.getStatusBadge(output.type)}
+        outputEl.innerHTML = this.outputs.map(output => {
+            // 流式输出项
+            if (output.isStreaming) {
+                return `
+                    <div class="output-item streaming" data-output-id="${output.id}">
+                        <div class="output-title">
+                            [${output.timestamp}] ${this.getStatusBadge(output.type)}
+                            ${output.title}
+                        </div>
+                        <div class="output-content streaming-content">${this.escapeHtml(output.content)}<span class="cursor">▊</span></div>
+                    </div>
+                `;
+            }
+            // 普通输出项
+            return `
+                <div class="output-item" data-output-id="${output.id || ''}">
+                    <div class="output-title">
+                        [${output.timestamp}] ${this.getStatusBadge(output.type)}
+                        ${output.title || ''}
+                    </div>
+                    <div class="output-content">${this.escapeHtml(output.content)}</div>
                 </div>
-                <div class="output-content">${this.escapeHtml(output.content)}</div>
-            </div>
-        `).join('');
+            `;
+        }).join('');
 
         // 自动滚动到底部
         outputEl.scrollTop = outputEl.scrollHeight;
@@ -684,6 +763,7 @@ class PromptWorkflowApp {
     getStatusBadge(type) {
         const badges = {
             'running': '<span class="status-badge status-running">运行中</span>',
+            'streaming': '<span class="status-badge status-streaming">实时响应</span>',
             'success': '<span class="status-badge status-success">成功</span>',
             'error': '<span class="status-badge status-error">错误</span>',
             'info': '<span class="status-badge" style="background: #e5e7eb; color: #374151;">信息</span>',

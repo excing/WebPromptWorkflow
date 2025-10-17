@@ -1,10 +1,13 @@
-# 🚀 Prompt 工作流管理器 v2.0
+# 🚀 Prompt 工作流管理器 v2.1
 
-一个功能强大的单页应用，用于管理和执行 AI Prompt 工作流。支持变量替换、步骤引用、多步骤执行、灵活配置等功能。
+一个功能强大的单页应用，用于管理和执行 AI Prompt 工作流。支持变量替换、步骤引用、多步骤执行、灵活配置、**流式输出**等功能。
 
-> 📢 **v2.0 新功能**：动态模型列表、单独 API 配置、JSON 变量编辑、移动端优化、步骤结果引用！
+> 📢 **v2.1 新功能**：🌊 **流式输出（实时响应）** - AI 回复像 ChatGPT 一样逐字显示！
 >
-> 查看 [UPDATE_NOTES.md](UPDATE_NOTES.md) 了解详细更新内容。
+> 📢 **v2.0 功能**：动态模型列表、单独 API 配置、JSON 变量编辑、移动端优化、步骤结果引用！
+>
+> 查看 [STREAMING_OUTPUT_GUIDE.md](STREAMING_OUTPUT_GUIDE.md) 了解流式输出功能
+> 查看 [UPDATE_NOTES.md](UPDATE_NOTES.md) 了解 v2.0 更新内容
 
 ## ✨ 主要功能
 
@@ -38,6 +41,7 @@
 - ✅ 使用官方 OpenAI JavaScript SDK
 - ✅ 支持自定义 Base URL（兼容其他 OpenAI API 服务）
 - ✅ 实时执行和输出显示
+- 🆕 **流式输出（Streaming）** - AI 回复实时逐字显示
 - 🆕 动态获取可用模型列表
 - 🆕 支持混合使用多个 API 服务
 
