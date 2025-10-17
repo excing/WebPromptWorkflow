@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prompt 工作流编辑器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- 左侧边栏：工作流列表 -->
+        <aside class="sidebar sidebar-left">
+            <div class="sidebar-header">
+                <h2>工作流</h2>
+                <button class="btn-icon" id="btn-new-workflow" title="新建工作流">
+                    <span>+</span>
+                </button>
+            </div>
+            <div class="workflow-list" id="workflow-list"></div>
+        </aside>
+
+        <!-- 中间主区域 -->
+        <main class="main-content">
+            <div class="main-header">
+                <button class="btn-icon btn-menu-left" id="btn-menu-left" title="切换左侧边栏">
+                    <span>☰</span>
+                </button>
+                <h1 id="workflow-title">未选择工作流</h1>
+                <div class="header-actions">
+                    <button class="btn" id="btn-import">导入</button>
+                    <button class="btn" id="btn-export">导出</button>
+                    <button class="btn btn-primary" id="btn-run-all">执行全部</button>
+                </div>
+                <button class="btn-icon btn-menu-right" id="btn-menu-right" title="切换右侧边栏">
+                    <span>☰</span>
+                </button>
+            </div>
+
+            <div class="workflow-canvas" id="workflow-canvas">
+                <div class="empty-state">
+                    <p>选择或创建工作流开始</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- 右侧边栏：配置面板 -->
+        <aside class="sidebar sidebar-right">
+            <div class="sidebar-header">
+                <h2>配置</h2>
+                <button class="btn-icon" id="btn-close-right" title="关闭">
+                    <span>✕</span>
+                </button>
+            </div>
+            <div class="config-panel" id="config-panel">
+                <div class="empty-state">
+                    <p>选择 Prompt 节点进行配置</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- 模态框：全局配置 -->
+    <div class="modal" id="modal-global-config">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>全局配置</h2>
+                <button class="btn-icon" id="btn-close-global-config">✕</button>
+            </div>
+            <div class="modal-body" id="global-config-form"></div>
+            <div class="modal-footer">
+                <button class="btn" id="btn-cancel-global-config">取消</button>
+                <button class="btn btn-primary" id="btn-save-global-config">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：变量管理 -->
+    <div class="modal" id="modal-variables">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>变量管理</h2>
+                <button class="btn-icon" id="btn-close-variables">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="variables-manual">手动编辑</button>
+                    <button class="tab-btn" data-tab="variables-json">JSON 编辑</button>
+                </div>
+                <div class="tab-content active" id="variables-manual"></div>
+                <div class="tab-content" id="variables-json">
+                    <textarea id="variables-json-editor" placeholder="输入 JSON 格式的变量"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btn-cancel-variables">取消</button>
+                <button class="btn btn-primary" id="btn-save-variables">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隐藏的文件输入 -->
+    <input type="file" id="file-input" accept=".json" style="display: none;">
+
+    <!-- 主应用脚本 -->
+    <script src="app.js"></script>
+    <script src="app-advanced.js"></script>
+    <script src="app-executor.js"></script>
+</body>
+</html>
+

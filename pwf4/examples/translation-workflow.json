@@ -1,0 +1,72 @@
+{
+  "workflow": {
+    "id": "example-translation",
+    "name": "翻译工作流示例",
+    "prompts": [
+      {
+        "id": "node-1",
+        "name": "翻译成英文",
+        "prompt": "请将以下文本翻译成英文，只返回翻译结果，不需要其他说明：\n\n{{text}}",
+        "config": {
+          "model": "",
+          "temperature": "",
+          "maxTokens": "",
+          "apiKey": "",
+          "baseURL": "",
+          "outputFormat": "text",
+          "structuredOutput": false
+        },
+        "output": "",
+        "status": "idle",
+        "error": ""
+      },
+      {
+        "id": "node-2",
+        "name": "翻译成日文",
+        "prompt": "请将以下文本翻译成日文，只返回翻译结果，不需要其他说明：\n\n{{text}}",
+        "config": {
+          "model": "",
+          "temperature": "",
+          "maxTokens": "",
+          "apiKey": "",
+          "baseURL": "",
+          "outputFormat": "text",
+          "structuredOutput": false
+        },
+        "output": "",
+        "status": "idle",
+        "error": ""
+      },
+      {
+        "id": "node-3",
+        "name": "生成翻译总结",
+        "prompt": "基于以下翻译结果，生成一个简短的总结（不超过 50 字）：\n\n英文翻译：{{step1}}\n日文翻译：{{step2}}",
+        "config": {
+          "model": "",
+          "temperature": "",
+          "maxTokens": "",
+          "apiKey": "",
+          "baseURL": "",
+          "outputFormat": "text",
+          "structuredOutput": false
+        },
+        "output": "",
+        "status": "idle",
+        "error": ""
+      }
+    ],
+    "createdAt": "2024-10-17T00:00:00.000Z"
+  },
+  "globalConfig": {
+    "apiKey": "",
+    "baseURL": "https://api.openai.com/v1",
+    "model": "gpt-4",
+    "temperature": 0.7,
+    "maxTokens": 2000
+  },
+  "variables": {
+    "text": "人工智能正在改变世界"
+  },
+  "exportedAt": "2024-10-17T00:00:00.000Z"
+}
+
