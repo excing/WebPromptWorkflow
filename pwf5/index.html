@@ -172,7 +172,7 @@
 
     function renderModelsSelects(){ const opts = ['<option value="">(手动填写或选择)</option>'].concat(state.models.map(m=>`<option>${m}</option>`)).join(''); $('#g_model').innerHTML=opts; $('#p_model').innerHTML='<option value="">继承</option>'+state.models.map(m=>`<option>${m}</option>`).join(''); }
 
-    function renderSteps(){ const box=$('#steps'); box.innerHTML=''; const wf=currentFlow(); wf.steps.forEach((s,idx)=>{ const step=document.createElement('div'); step.className='step'; const cfg=mergeCfg(s); step.innerHTML=`
+    function renderSteps(){ const box=$('#steps'); box.innerHTML=''; const wf=currentFlow(); if (0 == wf.steps.length) { addStep(); }; wf.steps.forEach((s,idx)=>{ const step=document.createElement('div'); step.className='step'; const cfg=mergeCfg(s); step.innerHTML=`
         <div class="step-h"><span class="title">${s.name||s.id}</span>
           <span class="pill"><span class="tag">${s.id}</span><span class="tag">模型:${cfg.model||'未设'}</span></span>
           <button class="btn" data-act="sel">配置</button>
@@ -208,7 +208,7 @@
       step.querySelectorAll('[data-k]').forEach(inp=> inp.addEventListener('input',()=>{ const k=inp.getAttribute('data-k'); s[k]=inp.value; render(); }));
       step.querySelector('[data-act="sel"]').onclick=()=>{ selectStep(idx); };
       step.querySelector('[data-act="toggle"]').onclick=()=>{ step.querySelector('.step-b').classList.toggle('hide'); };
-      step.querySelector('[data-act="delStep"]').onclick=()=>{ wf.steps.splice(idx,1); render(); };
+      step.querySelector('[data-act="delStep"]').onclick=()=>{ if ( 1 < wf.steps.length ) { wf.steps.splice(idx,1); render(); } };
       step.querySelector('[data-act="addEdge"]').onclick=()=>{ s.edges=s.edges||[]; s.edges.push({to:'', when:''}); render(); };
       step.querySelector('[data-act="run"]').onclick=()=>runStep(s);
       step.querySelector('[data-act="stop"]').onclick=()=>abortStep(s.id);
@@ -263,12 +263,13 @@
     }
 
     function renderGraph(){ const svg=$('#graph'); const wf=currentFlow(); const w=svg.viewBox.baseVal.width||svg.clientWidth; const h=svg.viewBox.baseVal.height||svg.clientHeight; svg.setAttribute('viewBox',`0 0 ${w} ${h}`); svg.innerHTML=''; const n=wf.steps.length; const gapX=w/Math.max(1,n+1); const y=h/2; const pos={}; wf.steps.forEach((s,i)=>{ const x=gapX*(i+1); pos[s.id]={x,y}; const rect=`<rect x="${x-50}" y="${y-24}" rx="8" width="100" height="48" fill="none" stroke="var(--acc)"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="currentColor" font-size="12">${s.id}</text>`; svg.insertAdjacentHTML('beforeend', rect); }); wf.steps.forEach(s=>{ (s.edges||[]).forEach(e=>{ if(!pos[e.to]) return; const a=pos[s.id], b=pos[e.to]; const path=`M ${a.x+50} ${a.y} C ${(a.x+b.x)/2} ${a.y-40}, ${(a.x+b.x)/2} ${b.y-40}, ${b.x-50} ${b.y}`; svg.insertAdjacentHTML('beforeend', `<path d="${path}" stroke="${e.when?'#f59e0b':'#64748b'}" fill="none"/><circle cx="${b.x-50}" cy="${b.y}" r="2" fill="currentColor"/>`); }); }); }
+    function addStep() { currentFlow().steps.push({id: uid(), name:'新节点', prompt:'', edges:[], cfg:{}, vars:{}, out:''}); render(); }
 
     // Events
     $('#newFlow').onclick=()=>{ state.workflows.push({id:uid(),name:'新工作流',globals:{},steps:[]}); state.current=state.workflows.length-1; render(); };
     $('#dupFlow').onclick=()=>{ const w=structuredClone(currentFlow()); w.id=uid(); w.name+='(副本)'; state.workflows.push(w); state.current=state.workflows.length-1; render(); };
     $('#delFlow').onclick=()=>{ if(state.workflows.length<2) return alert('至少保留一个'); state.workflows.splice(state.current,1); state.current=0; render(); };
-    $('#addStep').onclick=()=>{ currentFlow().steps.push({id: uid(), name:'新节点', prompt:'', edges:[], cfg:{}, vars:{}, out:''}); render(); };
+    $('#addStep').onclick=()=>{ addStep(); };
     $('#runAll').onclick=runAll;
     $('#exportBtn').onclick=()=>{ const blob=new Blob([JSON.stringify(currentFlow(),null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(currentFlow().name||'workflow')+'.json'; a.click(); };
     $('#importBtn').onclick=()=>$('#fileInput').click();
