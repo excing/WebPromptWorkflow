@@ -204,8 +204,33 @@
         to.oninput=()=>{ e.to=to.value; ls.save(state); };
         when.oninput=()=>{ e.when=when.value; ls.save(state); };
       });
-      // listeners
-      step.querySelectorAll('[data-k]').forEach(inp=> inp.addEventListener('input',()=>{ const k=inp.getAttribute('data-k'); s[k]=inp.value; render(); }));
+      // listeners (避免每次按键都 render 导致文本框失焦)
+      const nameInp = step.querySelector('[data-k="name"]');
+      const idInp = step.querySelector('[data-k="id"]');
+      const promptTA = step.querySelector('[data-k="prompt"]');
+      if (nameInp) nameInp.addEventListener('input', () => {
+        s.name = nameInp.value;
+        const t = step.querySelector('.step-h .title');
+        if (t) t.textContent = s.name || s.id;
+        ls.save(state);
+      });
+      if (promptTA) promptTA.addEventListener('input', () => {
+        s.prompt = promptTA.value;
+        const prev = step.querySelector('.preview');
+        if (prev) prev.innerHTML = hlVars(previewPrompt(s));
+        ls.save(state);
+      });
+      if (idInp) {
+        idInp.addEventListener('blur', () => {
+          const nv = idInp.value.trim();
+          if (!nv || nv === s.id) return;
+          s.id = nv;
+          render();
+        });
+        idInp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { idInp.blur(); ev.preventDefault(); }
+        });
+      }
       step.querySelector('[data-act="sel"]').onclick=()=>{ selectStep(idx); };
       step.querySelector('[data-act="toggle"]').onclick=()=>{ step.querySelector('.step-b').classList.toggle('hide'); };
       step.querySelector('[data-act="delStep"]').onclick=()=>{ if ( 1 < wf.steps.length ) { wf.steps.splice(idx,1); render(); } };
