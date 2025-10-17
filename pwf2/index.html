@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prompt 工作流</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <button id="toggle-left" class="icon-btn" title="工作流列表">☰</button>
+    <h1>Prompt 工作流</h1>
+    <button id="toggle-right" class="icon-btn" title="运行与结果">≡</button>
+  </header>
+
+  <div id="app" class="layout">
+    <!-- 左侧：工作流列表 -->
+    <aside id="left" class="sidebar left">
+      <div class="side-header">
+        <span>工作流</span>
+        <div class="row">
+          <button id="add-workflow">新增</button>
+          <button id="dup-workflow">复制</button>
+          <button id="ren-workflow">重命名</button>
+          <button id="del-workflow" class="danger">删除</button>
+        </div>
+      </div>
+      <ul id="workflow-list" class="list"></ul>
+    </aside>
+
+    <!-- 中间：编辑器 -->
+    <main id="center" class="center">
+      <section class="card">
+        <h2>全局配置</h2>
+        <div class="grid2">
+          <label>Base URL <input id="global-base" placeholder="https://api.openai.com" /></label>
+          <label>API Key <input id="global-key" placeholder="sk-..." /></label>
+          <label>模型 <select id="global-model"></select></label>
+          <div class="row">
+            <label>温度 <input id="global-temp" type="number" min="0" max="2" step="0.1" value="1"/></label>
+            <label>最大 tokens <input id="global-max" type="number" min="1" step="1"/></label>
+          </div>
+          <div class="row">
+            <button id="refresh-models">获取模型列表</button>
+            <label class="chk"><input type="checkbox" id="persist-key"/> 持久化保存 Key（本地存储）</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>全局变量</h2>
+        <div class="vars" id="global-vars"></div>
+        <details>
+          <summary>JSON 编辑</summary>
+          <textarea id="global-vars-json" rows="6" placeholder="{\n  &quot;name&quot;: &quot;alice&quot;\n}"></textarea>
+          <div class="row">
+            <button id="apply-global-vars-json">应用 JSON</button>
+            <button id="export-global-vars-json">导出 JSON</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>步骤</h2>
+        <div id="steps"></div>
+        <button id="add-step">新增步骤</button>
+      </section>
+    </main>
+
+    <!-- 右侧：运行与结果 -->
+    <aside id="right" class="sidebar right">
+      <div class="side-header">
+        <span>运行</span>
+      </div>
+      <div class="row">
+        <button id="run-all" class="primary">运行全部</button>
+        <button id="stop-run">停止</button>
+      </div>
+      <div id="run-log" class="log"></div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
