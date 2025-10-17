@@ -60,12 +60,15 @@
     .labelbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
     label.tiny{display:block;margin:8px 0 2px}
     aside > * + *, .right > * + *, main > * + *{margin-top:6px}
+    /* 移动端侧栏内的收起按钮（桌面端隐藏） */
+    .mobile-close{display:none;margin:-4px -4px 6px auto}
     @media (max-width: 980px){
       .container{grid-template-columns:1fr}
       aside,.right{position:fixed;top:52px;bottom:0;width:min(85vw,360px);transform:translateX(-110%);transition:.2s;z-index:6}
       .right{right:0;left:auto;transform:translateX(110%)}
       body.show-left aside{transform:translateX(0)}
       body.show-right .right{transform:translateX(0)}
+      .mobile-close{display:inline-block;position:sticky;top:0;z-index:7}
       main{min-height:calc(100vh - 76px)}
     }
   </style>
@@ -80,13 +83,13 @@
   <header>
     <button id="toggleLeft">☰</button>
     <div class="brand">Prompt Workflow</div>
-    <span class="tag">纯 HTML 单页 · 无弹窗</span>
     <div class="spacer"></div>
     <button id="themeBtn">深/浅</button>
     <button id="toggleRight">配置</button>
   </header>
   <div class="container">
     <aside>
+      <button class="btn mobile-close" id="closeLeft">收起</button>
       <h2>工作流</h2>
       <div class="row">
         <button class="btn" id="newFlow">新建</button>
@@ -122,6 +125,7 @@
     </main>
 
     <div class="right" id="right">
+      <button class="btn mobile-close" id="closeRight">收起</button>
       <h2>节点配置</h2>
       <div class="tiny">留空则继承全局配置</div>
       <label class="tiny">节点名称</label><input id="p_name" />
@@ -341,6 +345,8 @@
     $('#themeBtn').onclick=()=>{ state.theme = state.theme==='light'? '': 'light'; render(); };
     $('#toggleLeft').onclick=()=>document.body.classList.toggle('show-left');
     $('#toggleRight').onclick=()=>document.body.classList.toggle('show-right');
+    $('#closeLeft').onclick=()=>document.body.classList.remove('show-left');
+    $('#closeRight').onclick=()=>document.body.classList.remove('show-right');
 
     // First paint
     render();
