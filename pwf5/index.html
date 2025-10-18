@@ -153,6 +153,8 @@
         <label class="tiny">top_p</label><input id="p_topp" type="number" step="0.05" min="0" max="1" />
         <label class="tiny">max_tokens</label><input id="p_max" type="number" min="1" />
         <label class="tiny">JSON 输出</label><select id="p_json"><option value="">继承</option><option value="off">关闭</option><option value="json">json_object</option></select>
+        <label class="tiny">引用之前上下文</label>
+        <select id="p_ctx"><option value="yes">引用</option><option value="no">不引用</option></select>
         <label class="tiny">结构化格式提示/Schema</label>
         <textarea id="p_schema" placeholder='{"type":"object","properties":{"answer":{"type":"string"}}}'></textarea>
       </div>
@@ -272,7 +274,7 @@
 
     function renderRight(){ const wf=currentFlow(); const s=wf.steps[selectedIndex]; if(!s){ $('#right').innerHTML='<h2>节点配置</h2><div class="tiny">请选择一个节点</div>'; return; }
       $('#p_name').value=s.name||''; $('#p_id').value=s.id||'';
-      $('#p_base').value=s.cfg.baseURL??''; $('#p_key').value=s.cfg.apiKey??''; $('#p_model').value=s.cfg.model??''; $('#p_temp').value=s.cfg.temperature??''; $('#p_topp').value=s.cfg.top_p??''; $('#p_max').value=s.cfg.max_tokens??''; $('#p_json').value=s.cfg.json??''; $('#p_schema').value=s.cfg.schema?JSON.stringify(s.cfg.schema,null,2):''; $('#p_vars').value=JSON.stringify(s.vars||{},null,2);
+      $('#p_base').value=s.cfg.baseURL??''; $('#p_key').value=s.cfg.apiKey??''; $('#p_model').value=s.cfg.model??''; $('#p_temp').value=s.cfg.temperature??''; $('#p_topp').value=s.cfg.top_p??''; $('#p_max').value=s.cfg.max_tokens??''; $('#p_json').value=s.cfg.json??''; $('#p_ctx').value=(s.cfg.usePrevCtx===false?'no':'yes'); $('#p_schema').value=s.cfg.schema?JSON.stringify(s.cfg.schema,null,2):''; $('#p_vars').value=JSON.stringify(s.vars||{},null,2);
       renderStepVarsList();
     }
 
@@ -285,12 +287,13 @@
     function safeJSON(s){ try{ return JSON.parse(s||''); }catch{return null} }
 
     const controllers = new Map();
-    async function runStep(s){ const cfg=mergeCfg(s); if(!cfg.apiKey){ alert('请先设置 API Key'); return; } const prompt=previewPrompt(s);
+    function buildMessages(step, prompt){ const wf=currentFlow(); const msgs=[]; const usePrev = step?.cfg?.usePrevCtx !== false; if(usePrev){ for(const st of wf.steps){ if(st.id===step.id) break; if(st.in) msgs.push({role:'user', content: st.in}); if(st.out) msgs.push({role:'assistant', content: st.out}); } } msgs.push({role:'user', content: prompt}); return msgs; }
+    async function runStep(s){ const cfg=mergeCfg(s); if(!cfg.apiKey){ alert('请先设置 API Key'); return; } const prompt=previewPrompt(s); s.in=prompt; ls.save(state);
       const outEl = $('#out_'+s.id); outEl.textContent=''; const wc=$('#wc_'+s.id); wc.textContent='';
       const ctrl = new AbortController(); controllers.set(s.id, ctrl);
       try{
         const client = new openai({ apiKey: cfg.apiKey, baseURL: cfg.baseURL||'https://api.openai.com/v1', dangerouslyAllowBrowser: true });
-        const params = { model: cfg.model, messages:[{role:'user', content: prompt}], stream:true };
+        const params = { model: cfg.model, messages: buildMessages(s, prompt), stream:true };
         if(cfg.temperature!=null) params.temperature=cfg.temperature; if(cfg.top_p!=null) params.top_p=cfg.top_p; if(cfg.max_tokens!=null) params.max_tokens=cfg.max_tokens;
         const jsonMode = val(cfg.json,$('#g_json').value);
         if(jsonMode==='json'){ params.response_format = { type:'json_object' }; }
@@ -367,7 +370,8 @@
     $('#g_var_add').onclick=()=>{ const wf=currentFlow(); const curr=wf.gvars||{}; const nk=freshKey(curr,'var'); const next={...curr,[nk]:''}; wf.gvars=next; $('#g_vars').value=JSON.stringify(next,null,2); renderGlobalVarsList(); ls.save(state); };
     $('#p_var_add').onclick=()=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; const curr=s.vars||{}; const nk=freshKey(curr,'var'); const next={...curr,[nk]:''}; s.vars=next; $('#p_vars').value=JSON.stringify(next,null,2); renderStepVarsList(); ls.save(state); };
     // bind right panel
-    ['p_base','p_key','p_model','p_temp','p_topp','p_max','p_json','p_schema','p_vars'].forEach(id=>{ $('#'+id).addEventListener('input',(ev)=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; s.cfg={ baseURL:$('#p_base').value, apiKey:$('#p_key').value, model:$('#p_model').value, temperature:num($('#p_temp').value), top_p:num($('#p_topp').value), max_tokens:int($('#p_max').value), json:$('#p_json').value||undefined, schema: safeJSON($('#p_schema').value)||undefined }; s.vars = safeJSON($('#p_vars').value)||{}; ls.save(state); if(ev.currentTarget.id==='p_vars'){ renderStepVarsList(); } }); });
+    ['p_base','p_key','p_model','p_temp','p_topp','p_max','p_json','p_schema','p_vars'].forEach(id=>{ $('#'+id).addEventListener('input',(ev)=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; const prev=s.cfg||{}; s.cfg={ ...prev, baseURL:$('#p_base').value, apiKey:$('#p_key').value, model:$('#p_model').value, temperature:num($('#p_temp').value), top_p:num($('#p_topp').value), max_tokens:int($('#p_max').value), json:$('#p_json').value||undefined, schema: safeJSON($('#p_schema').value)||undefined }; s.vars = safeJSON($('#p_vars').value)||{}; ls.save(state); if(ev.currentTarget.id==='p_vars'){ renderStepVarsList(); } }); });
+    $('#p_ctx').addEventListener('input',()=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; const v=$('#p_ctx').value; s.cfg.usePrevCtx = (v==='no')?false:true; ls.save(state); });
 
     // Bind name/id on right panel
     $('#p_name').addEventListener('input', ()=>{ const s=currentFlow().steps[selectedIndex]; if(!s) return; s.name = $('#p_name').value; const el = document.getElementById('step_'+s.id); if(el){ const t=el.querySelector('.step-h .title'); if(t) t.textContent = s.name || s.id; } ls.save(state); });
