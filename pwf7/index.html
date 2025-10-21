@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prompt 链验证 · 前端单页</title>
+    <style>
+      :root {
+        --bg:#0f1117; --fg:#e6edf3; --muted:#94a3b8; --accent:#5b9cff; --accent-hover:#6aa6ff; --border:#223041;
+        --ok:#14b8a6; --warn:#f59e0b; --err:#ef4444;
+        --surface:#0d1627; --panel:#0b1220; --input-bg:#0b1220;
+        --radius-sm:8px; --radius:10px; --radius-lg:14px;
+        --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px;
+        --shadow-sm: 0 1px 0 rgba(0,0,0,.35);
+        --focus-ring: 0 0 0 2px rgba(91,156,255,.35);
+      }
+      *,*::before,*::after{ box-sizing: border-box; }
+      html,body { height:100%; margin:0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Hiragino Sans GB', 'WenQuanYi Micro Hei', sans-serif;
+        background:var(--panel); color:var(--fg); line-height:1.6; letter-spacing:.2px;
+        -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+      }
+      header {
+        display:flex; align-items:center; justify-content:space-between; padding:12px 16px;
+        border-bottom:1px solid var(--border); background:var(--surface); position:sticky; top:0; z-index:2;
+        backdrop-filter: saturate(120%) blur(6px);
+      }
+      header .title { font-weight:600; }
+      .tabs { display:flex; gap:8px; }
+      .tab-btn {
+        background:#111a2e; color:var(--fg); border:1px solid var(--border); padding:8px 12px; border-radius:var(--radius-sm);
+        cursor:pointer; transition: background .15s ease, color .15s ease, border-color .15s ease, transform .04s ease;
+      }
+      .tab-btn:hover { border-color:#2b3b52; }
+      .tab-btn:active { transform: translateY(1px); }
+      .tab-btn:focus-visible { outline:none; box-shadow: var(--focus-ring); }
+      .tab-btn.active { background:var(--accent); border-color:var(--accent); color:white; }
+
+      main { padding:16px; max-width:1100px; margin:0 auto; }
+      main.fullscreen { position:fixed; inset:0; padding:0; max-width:none; background:var(--panel); z-index:8; }
+      main.fullscreen .card { margin:0; border-radius:0; min-height:100vh; max-height:100vh; display:flex; flex-direction:column; }
+      main.fullscreen .card .terminal { flex:1; max-height:none; margin:8px; }
+      main.fullscreen .card .row:first-child { position:sticky; top:0; background:var(--surface); padding:12px; border-bottom:1px solid var(--border); }
+      .tab { display:none; }
+      .tab.active { display:block; }
+
+      .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+      .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px; box-shadow: var(--shadow-sm); }
+      .card h3 { margin:4px 0 12px; font-size:14px; color:#cbd5e1; font-weight:600; }
+
+      label { display:block; font-size:12px; color:#9fb0c8; margin:8px 0 4px; }
+      input[type="text"], input[type="password"], input[type="number"], textarea, select {
+        width:100%; background:var(--input-bg); color:var(--fg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 10px; outline:none;
+        transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+      }
+      input::placeholder, textarea::placeholder { color:#6b7b94; }
+      input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: var(--focus-ring); border-color:#2f4360; }
+      [data-invalid="true"] { border-color: var(--err) !important; box-shadow: 0 0 0 2px rgba(239,68,68,.25) !important; }
+
+      textarea { min-height:84px; resize:vertical; }
+      .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+      .btn {
+        background:#111a2e; color:var(--fg); border:1px solid var(--border); padding:8px 12px; border-radius:var(--radius-sm); cursor:pointer;
+        transition: background .15s ease, color .15s ease, border-color .15s ease, transform .04s ease, box-shadow .15s ease;
+      }
+      .btn:hover { border-color:#2b3b52; }
+      .btn:active { transform: translateY(1px); }
+      .btn:focus-visible { outline:none; box-shadow: var(--focus-ring); }
+      .btn.primary { background:var(--accent); border-color:var(--accent); color:white; }
+      .btn.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+      .btn.danger { background:#2a0e12; border-color:#3c0f15; color:#fecaca; }
+      .btn:disabled { opacity:.6; cursor:not-allowed; }
+
+      .muted { color:var(--muted); font-size:12px; }
+      .hint { color:#a3b3cc; font-size:12px; }
+
+      .list { display:flex; flex-direction:column; gap:10px; }
+      .prompt-item { display:grid; grid-template-columns: auto 1fr auto; gap:8px; align-items:start; background:var(--panel); border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px; }
+      .prompt-idx { width:28px; text-align:center; color:#a3b3cc; padding-top:6px; }
+      .prompt-actions { display:flex; gap:6px; }
+
+      .terminal {
+        background:#071018; color:#d7ffea; font-size:13px; line-height:1.5;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        padding:12px; border-radius:var(--radius); border:1px solid var(--border); min-height:320px; max-height:60vh; overflow:auto; white-space:pre-wrap;
+      }
+      .status { margin-top:8px; color:#9fb0c8; font-size:12px; }
+      .kvs { display:grid; grid-template-columns: repeat(2,minmax(220px,1fr)); gap:12px; }
+      .switch { display:flex; align-items:center; gap:8px; }
+      .inline { display:inline-block; }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar { height:10px; width:10px; }
+      ::-webkit-scrollbar-thumb { background:#1c2637; border-radius:8px; border:2px solid #0b1220; }
+      ::-webkit-scrollbar-track { background: transparent; }
+
+      /* Model selector */
+      .model-selector { display:flex; gap:8px; align-items:flex-end; }
+      .model-selector select { flex:1; }
+      .model-selector .btn { white-space:nowrap; padding:8px 12px; }
+
+      /* Prompts card footer sticky on mobile */
+      .card .row.actions { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(to top, rgba(13,22,39,.95), rgba(13,22,39,.85), transparent); }
+
+      @media (max-width: 860px) {
+        .grid { grid-template-columns: 1fr; }
+        .kvs { grid-template-columns: 1fr; }
+        .prompt-item { grid-template-columns: 1fr auto; grid-template-areas: 'idx actions' 'textarea textarea'; }
+        .prompt-idx { grid-area: idx; padding-top: 2px; }
+        .prompt-item textarea { grid-area: textarea; min-height: 96px; }
+        .prompt-actions { grid-area: actions; justify-content: flex-end; }
+        .prompt-actions .btn { padding:6px 8px; font-size:12px; }
+        .modal-panel { width: 100vw; height: 85vh; border-radius: 12px 12px 0 0; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="title">Prompt 链验证</div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="prompts">编辑 Prompts</button>
+        <button class="tab-btn" data-tab="run">运行</button>
+        <button class="tab-btn" data-tab="settings">设置</button>
+      </div>
+    </header>
+    <main>
+      <section id="tab-prompts" class="tab active">
+        <div class="card">
+          <h3>Prompts</h3>
+          <div class="list" id="prompts"></div>
+          <div class="row actions" style="margin-top:10px">
+            <button class="btn" id="addPrompt">新增 Prompt</button>
+            <button class="btn danger" id="clearPrompts">清空</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-run" class="tab">
+        <div class="card">
+          <div class="row" style="justify-content:space-between; align-items:center">
+            <div class="row" style="gap:8px">
+              <button class="btn primary" id="runBtn">运行全部</button>
+              <button class="btn" id="stopBtn" disabled>停止</button>
+              <button class="btn" id="clearOut">清屏</button>
+              <button class="btn" id="fullscreenBtn">全屏</button>
+            </div>
+            <div class="muted" id="runHint">准备就绪</div>
+          </div>
+          <div class="terminal" id="terminal" style="margin-top:12px" role="log" aria-live="polite" aria-atomic="false" aria-relevant="additions text"></div>
+          <div class="status" id="status" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="tab">
+        <div class="card">
+          <h3>连接与参数</h3>
+          <div class="kvs">
+            <div>
+              <label>Base URL</label>
+              <input id="baseUrl" type="text" placeholder="https://api.openai.com/v1" />
+            </div>
+            <div>
+              <label>API Key</label>
+              <input id="apiKey" type="password" placeholder="sk-..." />
+            </div>
+            <div>
+              <label>Model</label>
+              <div class="model-selector">
+                <select id="model"></select>
+                <button class="btn" id="refreshModels">刷新</button>
+              </div>
+            </div>
+            <div>
+              <label>Temperature</label>
+              <input id="temperature" type="number" step="0.1" min="0" max="2" />
+            </div>
+            <div>
+              <label>Max Tokens (默认 100000)</label>
+              <input id="maxTokens" type="number" min="1" />
+            </div>
+            <div>
+              <label>高级参数 (JSON)</label>
+              <input id="extraJson" type="text" placeholder='例如: {"top_p":1}' />
+              <div id="extraJsonHint" class="hint" style="display:none; color:#fecaca">JSON 无效</div>
+            </div>
+          </div>
+
+          <h3 style="margin-top:20px">运行选项</h3>
+          <div class="row">
+            <label class="switch"><input id="includeContext" type="checkbox" checked /> 将上一步输出作为上下文</label>
+          </div>
+
+          <div class="row" style="margin-top:16px; gap:12px">
+            <span id="sdkStatus" class="muted">OpenAI JS: 加载中…</span>
+            <span id="cfgSaved" class="muted" style="display:none">已保存</span>
+          </div>
+          <div class="muted" style="margin-top:12px">所有配置与 Prompts 自动保存到浏览器本地存储。</div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      const qs = (s, r=document)=>r.querySelector(s);
+      const qsa = (s, r=document)=>Array.from(r.querySelectorAll(s));
+
+      const LS_KEYS = { cfg:'pwf7_cfg', prompts:'pwf7_prompts', tab:'pwf7_tab' };
+      const defaults = { baseUrl:'https://api.openai.com/v1', apiKey:'', model:'gpt-4o-mini', temperature:1, max_tokens:100000, extraJson:'{}', includeContext:true };
+      const el = {
+        baseUrl: qs('#baseUrl'), apiKey: qs('#apiKey'), model: qs('#model'), temperature: qs('#temperature'), maxTokens: qs('#maxTokens'), extraJson: qs('#extraJson'),
+        includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
+        prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'),
+        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), terminal: qs('#terminal'), status: qs('#status'), runHint: qs('#runHint'),
+        refreshModels: qs('#refreshModels')
+      };
+
+      let openaiLoaded = false;
+      let OpenAIClient = null;
+      (async () => {
+        try {
+          const mod = await import('https://cdn.jsdelivr.net/npm/openai@4.48.1/dist/index.mjs');
+          OpenAIClient = mod.default;
+          openaiLoaded = true;
+          el.sdkStatus.textContent = 'OpenAI JS: 已加载 (SDK)';
+        } catch (e) {
+          openaiLoaded = false;
+          el.sdkStatus.textContent = 'OpenAI JS: 使用 fetch 兼容模式';
+        }
+      })();
+
+      function loadCfg() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(LS_KEYS.cfg) || '{}'); } catch {}
+        const cfg = { ...defaults, ...saved };
+        el.baseUrl.value = cfg.baseUrl || '';
+        el.apiKey.value = cfg.apiKey || '';
+        el.model.setAttribute('data-saved', cfg.model || defaults.model);
+        const opt = document.createElement('option');
+        opt.value = cfg.model || defaults.model;
+        opt.textContent = cfg.model || defaults.model;
+        opt.selected = true;
+        el.model.appendChild(opt);
+        el.temperature.value = cfg.temperature;
+        el.maxTokens.value = cfg.max_tokens;
+        el.extraJson.value = cfg.extraJson || '{}';
+        el.includeContext.checked = !!cfg.includeContext;
+      }
+      function saveCfg() {
+        const cfg = {
+          baseUrl: el.baseUrl.value.trim() || defaults.baseUrl,
+          apiKey: el.apiKey.value.trim(),
+          model: el.model.value.trim() || defaults.model,
+          temperature: Number(el.temperature.value || defaults.temperature),
+          max_tokens: Number(el.maxTokens.value || defaults.max_tokens),
+          extraJson: el.extraJson.value.trim() || '{}',
+          includeContext: !!el.includeContext.checked,
+        };
+        localStorage.setItem(LS_KEYS.cfg, JSON.stringify(cfg));
+        el.cfgSaved.style.display = 'inline-block';
+        setTimeout(()=> el.cfgSaved.style.display='none', 1000);
+        return cfg;
+      }
+      const saveCfgDebounced = debounce(saveCfg, 300);
+
+      function loadPrompts() {
+        let arr = [];
+        try { arr = JSON.parse(localStorage.getItem(LS_KEYS.prompts) || '[]'); } catch {}
+        if (!Array.isArray(arr)) arr = [];
+        if (arr.length === 0) arr = ['在这里添加你的第一个 Prompt'];
+        el.prompts.innerHTML = '';
+        arr.forEach(t => addPrompt(t));
+      }
+      function savePrompts() {
+        const arr = qsa('.prompt-item textarea', el.prompts).map(t => t.value);
+        localStorage.setItem(LS_KEYS.prompts, JSON.stringify(arr));
+        return arr;
+      }
+      function addPrompt(text='') {
+        const item = document.createElement('div');
+        item.className = 'prompt-item';
+        item.innerHTML = `
+          <div class="prompt-idx"></div>
+          <textarea placeholder="输入 Prompt..."></textarea>
+          <div class="prompt-actions">
+            <button class="btn" data-act="up">上移</button>
+            <button class="btn" data-act="down">下移</button>
+            <button class="btn danger" data-act="del">删除</button>
+          </div>`;
+        const ta = qs('textarea', item); ta.value = text;
+        ta.addEventListener('input', debounce(savePrompts, 200));
+        item.addEventListener('click', (e)=>{
+          const b = e.target.closest('button'); if (!b) return;
+          const act = b.getAttribute('data-act');
+          if (act === 'del') { item.remove(); reorder(); savePrompts(); }
+          if (act === 'up') { const p = item.previousElementSibling; if (p) el.prompts.insertBefore(item, p); reorder(); savePrompts(); }
+          if (act === 'down') { const n = item.nextElementSibling; if (n) el.prompts.insertBefore(n, item); reorder(); savePrompts(); }
+        });
+        el.prompts.appendChild(item);
+        reorder();
+      }
+      function reorder(){ qsa('.prompt-item', el.prompts).forEach((it,i)=> qs('.prompt-idx', it).textContent = i+1); }
+
+      function debounce(fn, wait=200){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), wait); } }
+
+      function setActiveTab(name){
+        qsa('.tab-btn').forEach(b=>{
+          b.classList.toggle('active', b.dataset.tab===name);
+        });
+        qsa('.tab').forEach(p=>p.classList.remove('active'));
+        const panel = qs(`#tab-${name}`); if (panel) panel.classList.add('active');
+        try { localStorage.setItem(LS_KEYS.tab, name); } catch {}
+      }
+      qsa('.tab-btn').forEach(btn=>{
+        btn.addEventListener('click', ()=> setActiveTab(btn.dataset.tab));
+      });
+
+      ['input','change'].forEach(ev=>{
+        [el.baseUrl, el.apiKey, el.model, el.temperature, el.maxTokens, el.extraJson, el.includeContext].forEach(x=> x.addEventListener(ev, saveCfgDebounced));
+      });
+
+      function validateExtraJson(){
+        const v = el.extraJson.value.trim();
+        const hint = qs('#extraJsonHint');
+        let ok = true;
+        if (!v) { ok = true; }
+        else {
+          try { const j = JSON.parse(v); ok = (j && typeof j==='object'); }
+          catch { ok = false; }
+        }
+        el.extraJson.toggleAttribute('data-invalid', !ok);
+        if (hint) hint.style.display = ok ? 'none' : 'block';
+        return ok;
+      }
+      el.extraJson.addEventListener('input', debounce(validateExtraJson, 120));
+
+      el.addPrompt.addEventListener('click', ()=>{ addPrompt(''); savePrompts(); });
+      el.clearPrompts.addEventListener('click', ()=>{
+        if (!confirm('确认清空全部 Prompts？')) return;
+        el.prompts.innerHTML=''; addPrompt(''); savePrompts();
+      });
+
+      // Fullscreen toggle
+      let fullscreenMode = false;
+      el.fullscreenBtn && el.fullscreenBtn.addEventListener('click', ()=>{
+        fullscreenMode = !fullscreenMode;
+        qs('main').classList.toggle('fullscreen', fullscreenMode);
+        el.fullscreenBtn.textContent = fullscreenMode ? '退出' : '全屏';
+      });
+
+      // Model fetching
+      async function fetchModels(){
+        const cfg = { baseUrl: el.baseUrl.value.trim(), apiKey: el.apiKey.value.trim() };
+        if (!cfg.baseUrl || !cfg.apiKey) { console.warn('需要 Base URL 和 API Key'); return; }
+        try {
+          el.refreshModels.disabled = true;
+          el.refreshModels.textContent = '加载中…';
+          const urlBase = cfg.baseUrl;
+          const url = /\/v1\/?$/.test(urlBase) ? joinUrl(urlBase, 'models') : joinUrl(urlBase, '/v1/models');
+          const res = await fetch(url, { headers: { 'Authorization': `Bearer ${cfg.apiKey}` } });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const models = (data.data || []).map(m => m.id).sort();
+          el.model.innerHTML = '';
+          const savedModel = el.model.getAttribute('data-saved') || 'gpt-4o-mini';
+          let found = false;
+          models.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            if (m === savedModel) { opt.selected = true; found = true; }
+            el.model.appendChild(opt);
+          });
+          if (!found && savedModel) {
+            const opt = document.createElement('option');
+            opt.value = savedModel;
+            opt.textContent = savedModel + ' (已删除)';
+            opt.selected = true;
+            el.model.appendChild(opt);
+          }
+          el.refreshModels.textContent = '刷新';
+        } catch (err) {
+          console.error('模型获取失败:', err);
+          alert('模型获取失败: ' + err.message);
+          el.refreshModels.textContent = '刷新';
+        } finally {
+          el.refreshModels.disabled = false;
+        }
+      }
+      el.refreshModels && el.refreshModels.addEventListener('click', fetchModels);
+
+      function joinUrl(base, path){
+        if (!base) return path; let b=base.replace(/\/$/, ''); let p=path.startsWith('/')?path:`/${path}`; return b + p;
+      }
+      function now(){ return new Date().toLocaleTimeString(); }
+      function termClear(){ el.terminal.textContent=''; }
+      function termPrint(s){ el.terminal.textContent += s + "\n"; el.terminal.scrollTop = el.terminal.scrollHeight; }
+
+      let running=false, aborter=null;
+      el.clearOut.addEventListener('click', termClear);
+      el.stopBtn.addEventListener('click', ()=>{ if (aborter) aborter.abort(); });
+      el.runBtn.addEventListener('click', runAll);
+
+      async function runAll(){
+        if (running) return; running = true; el.runBtn.disabled = true; el.stopBtn.disabled = false; el.runHint.textContent = '运行中…';
+        const cfg = saveCfg(); const prompts = savePrompts();
+        if (!validateExtraJson()) { termPrint('错误: 高级参数 JSON 无效'); finish(); return; }
+        termClear();
+        termPrint(`[${now()}] BaseURL=${cfg.baseUrl} Model=${cfg.model} Temp=${cfg.temperature} MaxTokens=${cfg.max_tokens}`);
+        if (!cfg.apiKey) { termPrint('错误: 缺少 API Key'); finish(); return; }
+        if (!prompts.length || !prompts.some(p=>p.trim())) { termPrint('提示: 无有效 Prompt'); finish(); return; }
+        aborter = new AbortController();
+        let messages = [];
+        let okCount = 0;
+        const extra = parseExtra(cfg.extraJson);
+        for (let i=0;i<prompts.length;i++){
+          const p = String(prompts[i]||'').trim(); if (!p) continue;
+          termPrint(`\n[${i+1}/${prompts.length}] > ${p}`);
+          const started = Date.now();
+          const req = { model: cfg.model, messages: [...messages, { role:'user', content:p }], temperature: cfg.temperature, max_tokens: cfg.max_tokens, stream: false, ...extra };
+          try {
+            const data = await chatRequest(cfg, req, aborter.signal);
+            const text = (data && data.choices && data.choices[0] && (data.choices[0].message?.content || data.choices[0].text)) || '';
+            termPrint(`[${i+1}/${prompts.length}] < ${text}`);
+            if (el.includeContext.checked) messages = [...req.messages, { role:'assistant', content:text }];
+            okCount++;
+            el.status.textContent = `Step ${i+1} 用时 ${(Date.now()-started)/1000}s`;
+          } catch (err) {
+            if (err.name === 'AbortError') { termPrint('已停止'); break; }
+            termPrint(`错误: ${err.message || err}`);
+            break;
+          }
+        }
+        termPrint(`\n完成: 成功 ${okCount}/${prompts.length}`);
+        finish();
+      }
+
+      function finish(){ running=false; el.runBtn.disabled=false; el.stopBtn.disabled=true; el.runHint.textContent='准备就绪'; aborter=null; }
+
+      function parseExtra(s){
+        if (!s) return {}; try { const j = JSON.parse(s); return (j && typeof j==='object')? j: {}; } catch { return {}; }
+      }
+
+      async function chatRequest(cfg, payload, signal){
+        if (openaiLoaded && OpenAIClient) {
+          const client = new OpenAIClient({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl || undefined, dangerouslyAllowBrowser: true });
+          return await client.chat.completions.create(payload, { signal });
+        }
+        const urlBase = (cfg.baseUrl || defaults.baseUrl);
+        const url = /\/v1\/?$/.test(urlBase) ? joinUrl(urlBase, 'chat/completions') : joinUrl(urlBase, '/v1/chat/completions');
+        const res = await fetch(url, { method:'POST', signal, headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${cfg.apiKey}` }, body: JSON.stringify(payload) });
+        if (!res.ok) throw new Error(await res.text().catch(()=>res.statusText));
+        return await res.json();
+      }
+
+      loadCfg();
+      loadPrompts();
+      validateExtraJson();
+      try { const savedTab = localStorage.getItem(LS_KEYS.tab); if (savedTab) setActiveTab(savedTab); } catch {}
+    </script>
+  </body>
+</html>
