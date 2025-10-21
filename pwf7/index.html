@@ -37,10 +37,14 @@
       .tab-btn:focus-visible { outline:none; box-shadow: var(--focus-ring); }
       .tab-btn.active { background:var(--accent); border-color:var(--accent); color:white; }
 
-      main { padding:16px; max-width:1100px; margin:0 auto; }
+      main { padding:16px; max-width:1100px; margin:0 auto; display:flex; flex-direction:column; }
+      #tab-run { display:flex; flex-direction:column; height:100%; }
+      #tab-run .card { display:flex; flex-direction:column; height:100%; }
+      #tab-run .card .row:first-child { flex-shrink:0; }
+      #tab-run .card .output-container { flex:1; display:flex; flex-direction:column; overflow:hidden; }
       main.fullscreen { position:fixed; inset:0; padding:0; max-width:none; background:var(--panel); z-index:8; }
       main.fullscreen .card { margin:0; border-radius:0; min-height:100vh; max-height:100vh; display:flex; flex-direction:column; }
-      main.fullscreen .card .terminal { flex:1; max-height:none; margin:8px; }
+      main.fullscreen .card .terminal { flex:1; max-height:none; margin:0; }
       main.fullscreen .card .row:first-child { position:sticky; top:0; background:var(--surface); padding:12px; border-bottom:1px solid var(--border); }
       .tab { display:none; }
       .tab.active { display:block; }
@@ -100,6 +104,28 @@
       .model-selector { display:flex; gap:8px; align-items:flex-end; }
       .model-selector select { flex:1; }
       .model-selector .btn { white-space:nowrap; padding:8px 12px; }
+
+      /* Output items */
+      .output-item { border-bottom:1px solid var(--border); padding:12px 0; }
+      .output-item:last-child { border-bottom:none; }
+      .output-header { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+      .output-toggle { width:20px; height:20px; display:flex; align-items:center; justify-content:center; color:var(--muted); transition:transform .2s; }
+      .output-toggle.open { transform:rotate(90deg); }
+      .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; }
+      .output-actions { display:flex; gap:6px; }
+      .output-content { display:none; margin-top:8px; padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:300px; }
+      .output-content.open { display:block; }
+      .output-content code { background:rgba(0,0,0,.3); padding:1px 4px; border-radius:4px; font-size:12px; color:#a3b3cc; }
+      .output-content pre { background:rgba(0,0,0,.3); padding:8px; border-radius:4px; overflow:auto; margin:0; }
+      .output-content pre code { background:none; padding:0; color:#d7ffea; }
+      .output-content h1, .output-content h2, .output-content h3, .output-content h4, .output-content h5 { margin:8px 0 4px; font-weight:600; }
+      .output-content p { margin:4px 0; }
+      .output-content ul, .output-content ol { margin:4px 0; padding-left:20px; }
+      .output-content li { margin:2px 0; }
+      .output-content a { color:var(--accent); text-decoration:none; }
+      .output-content a:hover { text-decoration:underline; }
+      .output-content blockquote { border-left:3px solid var(--accent); padding-left:12px; margin:4px 0; color:var(--muted); }
+      .copy-btn { padding:4px 8px; font-size:11px; }
 
       /* Prompts card footer sticky on mobile */
       .card .row.actions { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(to top, rgba(13,22,39,.95), rgba(13,22,39,.85), transparent); }
@@ -164,8 +190,10 @@
             </div>
             <div class="muted" id="runHint">准备就绪</div>
           </div>
-          <div class="terminal" id="terminal" style="margin-top:12px" role="log" aria-live="polite" aria-atomic="false" aria-relevant="additions text"></div>
-          <div class="status" id="status" role="status" aria-live="polite"></div>
+          <div class="output-container" id="outputContainer" style="margin-top:12px">
+            <div id="outputList" style="flex:1; overflow:auto; padding-right:8px"></div>
+            <div class="status" id="status" role="status" aria-live="polite" style="padding-top:8px; flex-shrink:0"></div>
+          </div>
         </div>
       </section>
 
@@ -217,6 +245,7 @@
       </section>
     </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
     <script type="module">
       const qs = (s, r=document)=>r.querySelector(s);
       const qsa = (s, r=document)=>Array.from(r.querySelectorAll(s));
@@ -227,9 +256,10 @@
         baseUrl: qs('#baseUrl'), apiKey: qs('#apiKey'), model: qs('#model'), temperature: qs('#temperature'), maxTokens: qs('#maxTokens'), extraJson: qs('#extraJson'),
         includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
         prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'),
-        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), terminal: qs('#terminal'), status: qs('#status'), runHint: qs('#runHint'),
+        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
         refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge')
       };
+      const md = window.markdownit ? window.markdownit('default', { html: false, linkify: true, breaks: true }) : null;
 
       let openaiLoaded = false;
       let OpenAIClient = null;
@@ -409,50 +439,98 @@
         if (!base) return path; let b=base.replace(/\/$/, ''); let p=path.startsWith('/')?path:`/${path}`; return b + p;
       }
       function now(){ return new Date().toLocaleTimeString(); }
-      function termClear(){ el.terminal.textContent=''; }
-      function termPrint(s, newline=true){ el.terminal.textContent += s + (newline ? "\n" : ""); el.terminal.scrollTop = el.terminal.scrollHeight; }
+      function outputClear(){ el.outputList.innerHTML=''; }
+      let currentOutputItem = null;
+      let currentOutputIdx = 0;
+      function addOutputItem(promptText, promptIdx){
+        const item = document.createElement('div');
+        item.className = 'output-item';
+        item.innerHTML = `
+          <div class="output-header" data-toggle="true">
+            <div class="output-toggle">▶</div>
+            <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}</div>
+            <div class="output-actions">
+              <button class="btn copy-btn" data-action="copy">复制</button>
+            </div>
+          </div>
+          <div class="output-content">
+            <div class="output-text"></div>
+          </div>`;
+        const header = qs('.output-header', item);
+        const toggle = qs('.output-toggle', item);
+        const content = qs('.output-content', item);
+        const copyBtn = qs('[data-action="copy"]', item);
+        header.addEventListener('click', (e)=>{ 
+          if (e.target === copyBtn) return;
+          toggle.classList.toggle('open');
+          content.classList.toggle('open');
+        });
+        copyBtn.addEventListener('click', ()=>{
+          const text = qs('.output-text', item).textContent;
+          navigator.clipboard.writeText(text).then(()=>{
+            copyBtn.textContent = '已复制';
+            setTimeout(()=>{ copyBtn.textContent = '复制'; }, 1500);
+          });
+        });
+        el.outputList.appendChild(item);
+        currentOutputItem = item;
+        currentOutputIdx = promptIdx;
+        el.outputList.scrollTop = el.outputList.scrollHeight;
+      }
+      function appendOutput(text){
+        if (!currentOutputItem) return;
+        const textDiv = qs('.output-text', currentOutputItem);
+        textDiv.textContent += text;
+      }
+      function flushOutput(){
+        if (!currentOutputItem) return;
+        const textDiv = qs('.output-text', currentOutputItem);
+        const rawText = textDiv.textContent;
+        if (md) {
+          textDiv.innerHTML = md.render(rawText);
+        }
+      }
 
       let running=false, aborter=null;
-      el.clearOut.addEventListener('click', termClear);
+      el.clearOut.addEventListener('click', outputClear);
       el.stopBtn.addEventListener('click', ()=>{ if (aborter) aborter.abort(); });
       el.runBtn.addEventListener('click', runAll);
 
       async function runAll(){
         if (running) return; running = true; el.runBtn.disabled = true; el.stopBtn.disabled = false; el.runHint.textContent = '运行中…'; el.runningBadge.classList.add('active');
         const cfg = saveCfg(); const prompts = savePrompts();
-        if (!validateExtraJson()) { termPrint('错误: 高级参数 JSON 无效'); finish(); return; }
-        termClear();
-        termPrint(`[${now()}] BaseURL=${cfg.baseUrl} Model=${cfg.model} Temp=${cfg.temperature} MaxTokens=${cfg.max_tokens}`);
-        if (!cfg.apiKey) { termPrint('错误: 缺少 API Key'); finish(); return; }
-        if (!prompts.length || !prompts.some(p=>p.trim())) { termPrint('提示: 无有效 Prompt'); finish(); return; }
+        if (!validateExtraJson()) { el.status.textContent = '错误: 高级参数 JSON 无效'; finish(); return; }
+        outputClear();
+        el.status.textContent = `BaseURL=${cfg.baseUrl} Model=${cfg.model} Temp=${cfg.temperature} MaxTokens=${cfg.max_tokens}`;
+        if (!cfg.apiKey) { el.status.textContent = '错误: 缺少 API Key'; finish(); return; }
+        if (!prompts.length || !prompts.some(p=>p.trim())) { el.status.textContent = '提示: 无有效 Prompt'; finish(); return; }
         aborter = new AbortController();
         let messages = [];
         let okCount = 0;
         const extra = parseExtra(cfg.extraJson);
         for (let i=0;i<prompts.length;i++){
           const p = String(prompts[i]||'').trim(); if (!p) continue;
-          termPrint(`\n[${i+1}/${prompts.length}] > ${p}`);
+          addOutputItem(p, i+1);
           const started = Date.now();
           const req = { model: cfg.model, messages: [...messages, { role:'user', content:p }], temperature: cfg.temperature, max_tokens: cfg.max_tokens, stream: true, ...extra };
           try {
             let text = '';
-            termPrint(`[${i+1}/${prompts.length}] < `, false);
             await chatRequestStream(cfg, req, aborter.signal, (chunk) => {
               text += chunk;
-              el.terminal.textContent = el.terminal.textContent.replace(/\n$/, '') + chunk;
-              el.terminal.scrollTop = el.terminal.scrollHeight;
+              appendOutput(chunk);
+              el.outputList.scrollTop = el.outputList.scrollHeight;
             });
-            termPrint('');
+            flushOutput();
             if (el.includeContext.checked) messages = [...req.messages, { role:'assistant', content:text }];
             okCount++;
             el.status.textContent = `Step ${i+1} 用时 ${(Date.now()-started)/1000}s`;
           } catch (err) {
-            if (err.name === 'AbortError') { termPrint('已停止'); break; }
-            termPrint(`错误: ${err.message || err}`);
+            if (err.name === 'AbortError') { el.status.textContent = '已停止'; break; }
+            el.status.textContent = `错误: ${err.message || err}`;
             break;
           }
         }
-        termPrint(`\n完成: 成功 ${okCount}/${prompts.length}`);
+        el.status.textContent = `完成: 成功 ${okCount}/${prompts.length}`;
         finish();
       }
 
