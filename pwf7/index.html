@@ -104,6 +104,12 @@
       /* Prompts card footer sticky on mobile */
       .card .row.actions { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(to top, rgba(13,22,39,.95), rgba(13,22,39,.85), transparent); }
 
+      /* Background running indicator */
+      .running-badge { display:none; align-items:center; gap:6px; padding:4px 8px; background:rgba(20,184,166,.1); border:1px solid rgba(20,184,166,.3); border-radius:var(--radius-sm); color:var(--ok); font-size:12px; }
+      .running-badge.active { display:flex; }
+      .running-dot { width:6px; height:6px; border-radius:50%; background:var(--ok); animation: pulse .8s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity:1; } 50% { opacity:.4; } }
+
       @media (max-width: 860px) {
         .grid { grid-template-columns: 1fr; }
         .kvs { grid-template-columns: 1fr; }
@@ -123,10 +129,16 @@
   <body>
     <header>
       <div class="title">Prompt 链验证</div>
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="prompts">编辑 Prompts</button>
-        <button class="tab-btn" data-tab="run">运行</button>
-        <button class="tab-btn" data-tab="settings">设置</button>
+      <div style="display:flex; align-items:center; gap:16px">
+        <div class="running-badge" id="runningBadge">
+          <div class="running-dot"></div>
+          <span>后台运行中</span>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="prompts">编辑 Prompts</button>
+          <button class="tab-btn" data-tab="run">运行</button>
+          <button class="tab-btn" data-tab="settings">设置</button>
+        </div>
       </div>
     </header>
     <main>
@@ -216,7 +228,7 @@
         includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
         prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'),
         runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), terminal: qs('#terminal'), status: qs('#status'), runHint: qs('#runHint'),
-        refreshModels: qs('#refreshModels')
+        refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge')
       };
 
       let openaiLoaded = false;
@@ -406,7 +418,7 @@
       el.runBtn.addEventListener('click', runAll);
 
       async function runAll(){
-        if (running) return; running = true; el.runBtn.disabled = true; el.stopBtn.disabled = false; el.runHint.textContent = '运行中…';
+        if (running) return; running = true; el.runBtn.disabled = true; el.stopBtn.disabled = false; el.runHint.textContent = '运行中…'; el.runningBadge.classList.add('active');
         const cfg = saveCfg(); const prompts = savePrompts();
         if (!validateExtraJson()) { termPrint('错误: 高级参数 JSON 无效'); finish(); return; }
         termClear();
@@ -444,7 +456,7 @@
         finish();
       }
 
-      function finish(){ running=false; el.runBtn.disabled=false; el.stopBtn.disabled=true; el.runHint.textContent='准备就绪'; aborter=null; }
+      function finish(){ running=false; el.runBtn.disabled=false; el.stopBtn.disabled=true; el.runHint.textContent='准备就绪'; aborter=null; el.runningBadge.classList.remove('active'); }
 
       function parseExtra(s){
         if (!s) return {}; try { const j = JSON.parse(s); return (j && typeof j==='object')? j: {}; } catch { return {}; }
