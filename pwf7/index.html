@@ -398,7 +398,7 @@
       }
       function now(){ return new Date().toLocaleTimeString(); }
       function termClear(){ el.terminal.textContent=''; }
-      function termPrint(s){ el.terminal.textContent += s + "\n"; el.terminal.scrollTop = el.terminal.scrollHeight; }
+      function termPrint(s, newline=true){ el.terminal.textContent += s + (newline ? "\n" : ""); el.terminal.scrollTop = el.terminal.scrollHeight; }
 
       let running=false, aborter=null;
       el.clearOut.addEventListener('click', termClear);
@@ -421,11 +421,16 @@
           const p = String(prompts[i]||'').trim(); if (!p) continue;
           termPrint(`\n[${i+1}/${prompts.length}] > ${p}`);
           const started = Date.now();
-          const req = { model: cfg.model, messages: [...messages, { role:'user', content:p }], temperature: cfg.temperature, max_tokens: cfg.max_tokens, stream: false, ...extra };
+          const req = { model: cfg.model, messages: [...messages, { role:'user', content:p }], temperature: cfg.temperature, max_tokens: cfg.max_tokens, stream: true, ...extra };
           try {
-            const data = await chatRequest(cfg, req, aborter.signal);
-            const text = (data && data.choices && data.choices[0] && (data.choices[0].message?.content || data.choices[0].text)) || '';
-            termPrint(`[${i+1}/${prompts.length}] < ${text}`);
+            let text = '';
+            termPrint(`[${i+1}/${prompts.length}] < `, false);
+            await chatRequestStream(cfg, req, aborter.signal, (chunk) => {
+              text += chunk;
+              el.terminal.textContent = el.terminal.textContent.replace(/\n$/, '') + chunk;
+              el.terminal.scrollTop = el.terminal.scrollHeight;
+            });
+            termPrint('');
             if (el.includeContext.checked) messages = [...req.messages, { role:'assistant', content:text }];
             okCount++;
             el.status.textContent = `Step ${i+1} 用时 ${(Date.now()-started)/1000}s`;
@@ -455,6 +460,56 @@
         const res = await fetch(url, { method:'POST', signal, headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${cfg.apiKey}` }, body: JSON.stringify(payload) });
         if (!res.ok) throw new Error(await res.text().catch(()=>res.statusText));
         return await res.json();
+      }
+
+      async function chatRequestStream(cfg, payload, signal, onChunk){
+        if (openaiLoaded && OpenAIClient) {
+          const client = new OpenAIClient({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl || undefined, dangerouslyAllowBrowser: true });
+          const stream = await client.chat.completions.create(payload, { signal });
+          for await (const event of stream) {
+            const delta = event.choices?.[0]?.delta;
+            if (delta?.content) onChunk(delta.content);
+          }
+          return;
+        }
+        const urlBase = (cfg.baseUrl || defaults.baseUrl);
+        const url = /\/v1\/?$/.test(urlBase) ? joinUrl(urlBase, 'chat/completions') : joinUrl(urlBase, '/v1/chat/completions');
+        const res = await fetch(url, { method:'POST', signal, headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${cfg.apiKey}` }, body: JSON.stringify(payload) });
+        if (!res.ok) throw new Error(await res.text().catch(()=>res.statusText));
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        try {
+          while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, {stream: true});
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  const delta = data.choices?.[0]?.delta;
+                  if (delta?.content) onChunk(delta.content);
+                } catch (e) {}
+              }
+            }
+          }
+          buffer += decoder.decode();
+          const lines = buffer.split('\n');
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const data = JSON.parse(line.slice(6));
+                const delta = data.choices?.[0]?.delta;
+                if (delta?.content) onChunk(delta.content);
+              } catch (e) {}
+            }
+          }
+        } finally {
+          reader.releaseLock();
+        }
       }
 
       loadCfg();
