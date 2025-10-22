@@ -37,8 +37,8 @@
       .tab-btn:focus-visible { outline:none; box-shadow: var(--focus-ring); }
       .tab-btn.active { background:var(--accent); border-color:var(--accent); color:white; }
 
-      main { padding:16px; max-width:1100px; margin:0 auto; display:flex; flex-direction:column; }
-      #tab-run { display:flex; flex-direction:column; height:100%; }
+      main { padding:16px; max-width:1100px; margin:0 auto; }
+      #tab-run { display:flex; flex-direction:column; height:calc(100vh - 140px); }
       #tab-run .card { display:flex; flex-direction:column; height:100%; }
       #tab-run .card .row:first-child { flex-shrink:0; }
       #tab-run .card .output-container { flex:1; display:flex; flex-direction:column; overflow:hidden; }
@@ -175,6 +175,8 @@
           <div class="row actions" style="margin-top:10px">
             <button class="btn" id="addPrompt">新增 Prompt</button>
             <button class="btn danger" id="clearPrompts">清空</button>
+            <div style="flex:1"></div>
+            <button class="btn primary" id="runAllBtn">运行全部</button>
           </div>
         </div>
       </section>
@@ -187,6 +189,7 @@
               <button class="btn" id="stopBtn" disabled>停止</button>
               <button class="btn" id="clearOut">清屏</button>
               <button class="btn" id="fullscreenBtn">全屏</button>
+              <button class="btn" id="toggleMarkdown">原文</button>
             </div>
             <div class="muted" id="runHint">准备就绪</div>
           </div>
@@ -255,11 +258,12 @@
       const el = {
         baseUrl: qs('#baseUrl'), apiKey: qs('#apiKey'), model: qs('#model'), temperature: qs('#temperature'), maxTokens: qs('#maxTokens'), extraJson: qs('#extraJson'),
         includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
-        prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'),
-        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
+        prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'), runAllBtn: qs('#runAllBtn'),
+        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), toggleMarkdown: qs('#toggleMarkdown'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
         refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge')
       };
       const md = window.markdownit ? window.markdownit('default', { html: false, linkify: true, breaks: true }) : null;
+      let renderMarkdown = true;
 
       let openaiLoaded = false;
       let OpenAIClient = null;
@@ -447,13 +451,13 @@
         item.className = 'output-item';
         item.innerHTML = `
           <div class="output-header" data-toggle="true">
-            <div class="output-toggle">▶</div>
+            <div class="output-toggle open">▶</div>
             <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}</div>
             <div class="output-actions">
               <button class="btn copy-btn" data-action="copy">复制</button>
             </div>
           </div>
-          <div class="output-content">
+          <div class="output-content open">
             <div class="output-text"></div>
           </div>`;
         const header = qs('.output-header', item);
@@ -472,6 +476,7 @@
             setTimeout(()=>{ copyBtn.textContent = '复制'; }, 1500);
           });
         });
+        item.dataset.idx = promptIdx;
         el.outputList.appendChild(item);
         currentOutputItem = item;
         currentOutputIdx = promptIdx;
@@ -486,15 +491,32 @@
         if (!currentOutputItem) return;
         const textDiv = qs('.output-text', currentOutputItem);
         const rawText = textDiv.textContent;
-        if (md) {
+        if (renderMarkdown && md) {
           textDiv.innerHTML = md.render(rawText);
         }
+        const toggle = qs('.output-toggle', currentOutputItem);
+        const content = qs('.output-content', currentOutputItem);
+        toggle.classList.remove('open');
+        content.classList.remove('open');
       }
 
       let running=false, aborter=null;
       el.clearOut.addEventListener('click', outputClear);
       el.stopBtn.addEventListener('click', ()=>{ if (aborter) aborter.abort(); });
       el.runBtn.addEventListener('click', runAll);
+      el.runAllBtn.addEventListener('click', ()=> { setActiveTab('run'); runAll(); });
+      el.toggleMarkdown.addEventListener('click', ()=>{
+        renderMarkdown = !renderMarkdown;
+        el.toggleMarkdown.textContent = renderMarkdown ? '原文' : '渲染';
+        qsa('.output-text', el.outputList).forEach((textDiv)=>{
+          const rawText = textDiv.textContent;
+          if (renderMarkdown && md) {
+            textDiv.innerHTML = md.render(rawText);
+          } else {
+            textDiv.textContent = rawText;
+          }
+        });
+      });
 
       async function runAll(){
         if (running) return; running = true; el.runBtn.disabled = true; el.stopBtn.disabled = false; el.runHint.textContent = '运行中…'; el.runningBadge.classList.add('active');
