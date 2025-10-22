@@ -133,6 +133,15 @@
       .output-text.success { color:var(--ok); }
       .copy-btn { padding:4px 8px; font-size:11px; }
       .toggle-md-btn { padding:4px 8px; font-size:11px; }
+      
+      /* Button emoji/icon display */
+      .btn { white-space:nowrap; }
+      .btn-label { display:inline; }
+      
+      @media (max-width: 860px) {
+        .btn-label { display:none; }
+        .btn { padding:6px 8px; font-size:14px; }
+      }
 
       /* Prompts card footer sticky on mobile */
       .card .row.actions { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(to top, rgba(13,22,39,.95), rgba(13,22,39,.85), transparent); }
@@ -180,10 +189,10 @@
           <h3>Prompts</h3>
           <div class="list" id="prompts"></div>
           <div class="row actions" style="margin-top:10px">
-            <button class="btn" id="addPrompt">新增 Prompt</button>
-            <button class="btn danger" id="clearPrompts">清空</button>
+            <button class="btn" id="addPrompt">➕ <span class="btn-label">新增</span></button>
+            <button class="btn danger" id="clearPrompts">🗑️ <span class="btn-label">清空</span></button>
             <div style="flex:1"></div>
-            <button class="btn primary" id="runAllBtn">运行全部</button>
+            <button class="btn primary" id="runAllBtn">▶️ <span class="btn-label">运行全部</span></button>
           </div>
         </div>
       </section>
@@ -192,11 +201,11 @@
         <div class="card">
           <div class="row" style="justify-content:space-between; align-items:center">
             <div class="row" style="gap:8px">
-              <button class="btn primary" id="runBtn">运行全部</button>
-              <button class="btn" id="stopBtn" disabled>停止</button>
-              <button class="btn" id="clearOut">清屏</button>
-              <button class="btn" id="fullscreenBtn">全屏</button>
-              <button class="btn" id="toggleCollapseBtn">折叠</button>
+              <button class="btn primary" id="runBtn">▶️ <span class="btn-label">运行全部</span></button>
+              <button class="btn" id="stopBtn" disabled>⏹️ <span class="btn-label">停止</span></button>
+              <button class="btn" id="clearOut">🗑️ <span class="btn-label">清屏</span></button>
+              <button class="btn" id="fullscreenBtn">⛶ <span class="btn-label">全屏</span></button>
+              <button class="btn" id="toggleCollapseBtn">📋 <span class="btn-label">折叠</span></button>
             </div>
             <div class="muted" id="runHint">准备就绪</div>
           </div>
@@ -223,7 +232,7 @@
               <label>Model</label>
               <div class="model-selector">
                 <select id="model"></select>
-                <button class="btn" id="refreshModels">刷新</button>
+                <button class="btn" id="refreshModels">🔄 <span class="btn-label">刷新</span></button>
               </div>
             </div>
             <div>
@@ -402,7 +411,7 @@
       el.fullscreenBtn && el.fullscreenBtn.addEventListener('click', ()=>{
         fullscreenMode = !fullscreenMode;
         qs('main').classList.toggle('fullscreen', fullscreenMode);
-        el.fullscreenBtn.textContent = fullscreenMode ? '退出' : '全屏';
+        el.fullscreenBtn.innerHTML = fullscreenMode ? '✖️ <span class="btn-label">退出</span>' : '⛶ <span class="btn-label">全屏</span>';
       });
 
       // Model fetching
@@ -411,7 +420,7 @@
         if (!cfg.baseUrl || !cfg.apiKey) { console.warn('需要 Base URL 和 API Key'); return; }
         try {
           el.refreshModels.disabled = true;
-          el.refreshModels.textContent = '加载中…';
+          el.refreshModels.innerHTML = '⏳ <span class="btn-label">加载中</span>';
           const urlBase = cfg.baseUrl;
           const url = /\/v1\/?$/.test(urlBase) ? joinUrl(urlBase, 'models') : joinUrl(urlBase, '/v1/models');
           const res = await fetch(url, { headers: { 'Authorization': `Bearer ${cfg.apiKey}` } });
@@ -435,11 +444,11 @@
             opt.selected = true;
             el.model.appendChild(opt);
           }
-          el.refreshModels.textContent = '刷新';
+          el.refreshModels.innerHTML = '🔄 <span class="btn-label">刷新</span>';
         } catch (err) {
           console.error('模型获取失败:', err);
           alert('模型获取失败: ' + err.message);
-          el.refreshModels.textContent = '刷新';
+          el.refreshModels.innerHTML = '🔄 <span class="btn-label">刷新</span>';
         } finally {
           el.refreshModels.disabled = false;
         }
@@ -461,8 +470,8 @@
             <div class="output-toggle open">▶</div>
             <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}<span class="output-status" style="display:none">运行中...</span><span class="output-tokens" style="display:none"></span></div>
             <div class="output-actions">
-              <button class="btn toggle-md-btn" data-action="toggle-md">原文</button>
-              <button class="btn copy-btn" data-action="copy">复制</button>
+              <button class="btn toggle-md-btn" data-action="toggle-md">📄 <span class="btn-label">原文</span></button>
+              <button class="btn copy-btn" data-action="copy">📋 <span class="btn-label">复制</span></button>
             </div>
           </div>
           <div class="output-content open">
@@ -489,7 +498,7 @@
         });
         toggleMdBtn.addEventListener('click', ()=>{
           isMarkdown = !isMarkdown;
-          toggleMdBtn.textContent = isMarkdown ? '原文' : '渲染';
+          toggleMdBtn.innerHTML = isMarkdown ? '📄 <span class="btn-label">原文</span>' : '</> <span class="btn-label">渲染</span>';
           const rawText = textDiv.dataset.raw || '';
           if (isMarkdown && md) {
             textDiv.className = 'output-text output-rendered';
@@ -502,8 +511,8 @@
         copyBtn.addEventListener('click', ()=>{
           const text = textDiv.dataset.raw || '';
           navigator.clipboard.writeText(text).then(()=>{
-            copyBtn.textContent = '已复制';
-            setTimeout(()=>{ copyBtn.textContent = '复制'; }, 1500);
+            copyBtn.innerHTML = '✓ <span class="btn-label">已复制</span>';
+            setTimeout(()=>{ copyBtn.innerHTML = '📋 <span class="btn-label">复制</span>'; }, 1500);
           });
         });
         item.dataset.idx = promptIdx;
@@ -571,7 +580,7 @@
       el.runAllBtn.addEventListener('click', ()=> { setActiveTab('run'); runAll(); });
       el.toggleCollapseBtn.addEventListener('click', ()=>{
         collapseMode = !collapseMode;
-        el.toggleCollapseBtn.textContent = collapseMode ? '显示' : '折叠';
+        el.toggleCollapseBtn.innerHTML = collapseMode ? '📖 <span class="btn-label">显示</span>' : '📋 <span class="btn-label">折叠</span>';
         qsa('.output-item', el.outputList).forEach((item)=>{
           const isRunning = item === currentOutputItem;
           const toggle = qs('.output-toggle', item);
