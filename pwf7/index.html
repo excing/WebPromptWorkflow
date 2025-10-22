@@ -116,8 +116,8 @@
       .output-actions { display:flex; gap:6px; }
       .output-content { display:none; margin-top:8px; }
       .output-content.open { display:block; }
-      .output-rendered { padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:300px; }
-      .output-raw { padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:300px; white-space:pre-wrap; word-wrap:break-word; font-family:monospace; font-size:12px; color:#d7ffea; line-height:1.5; }
+      .output-rendered { padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:none; }
+      .output-raw { padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:none; white-space:pre-wrap; word-wrap:break-word; font-family:monospace; font-size:12px; color:#d7ffea; line-height:1.5; }
       .output-rendered code { background:rgba(0,0,0,.3); padding:1px 4px; border-radius:4px; font-size:12px; color:#a3b3cc; }
       .output-rendered pre { background:rgba(0,0,0,.3); padding:8px; border-radius:4px; overflow:auto; margin:0; }
       .output-rendered pre code { background:none; padding:0; color:#d7ffea; }
@@ -625,6 +625,10 @@
             el.status.textContent = `错误: ${err.message || err}`;
             break;
           }
+        }
+        if (currentOutputItem) {
+          const statusSpan = qs('.output-status', currentOutputItem);
+          if (statusSpan) statusSpan.style.display = 'none';
         }
         el.status.textContent = `完成: 成功 ${okCount}/${prompts.length}`;
         finish();
