@@ -113,6 +113,7 @@
       .output-toggle.open { transform:rotate(90deg); }
       .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; }
       .output-status { color:var(--ok); font-size:11px; margin-left:8px; animation:pulse .8s ease-in-out infinite; }
+      .output-tokens { color:var(--muted); font-size:11px; margin-left:12px; }
       .output-actions { display:flex; gap:6px; }
       .output-content { display:none; margin-top:8px; }
       .output-content.open { display:block; }
@@ -458,7 +459,7 @@
         item.innerHTML = `
           <div class="output-header" data-toggle="true">
             <div class="output-toggle open">▶</div>
-            <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}<span class="output-status" style="display:none">运行中...</span></div>
+            <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}<span class="output-status" style="display:none">运行中...</span><span class="output-tokens" style="display:none"></span></div>
             <div class="output-actions">
               <button class="btn toggle-md-btn" data-action="toggle-md">原文</button>
               <button class="btn copy-btn" data-action="copy">复制</button>
@@ -475,9 +476,12 @@
         const textContainer = qs('.output-text-container', item);
         const textDiv = qs('.output-text', item);
         const statusSpan = qs('.output-status', item);
+        const tokensSpan = qs('.output-tokens', item);
         const toggleMdBtn = qs('[data-action="toggle-md"]', item);
         const copyBtn = qs('[data-action="copy"]', item);
         let isMarkdown = true;
+        item.dataset.promptTokens = 0;
+        item.dataset.completionTokens = 0;
         header.addEventListener('click', (e)=>{ 
           if (e.target.closest('[data-action]')) return;
           toggle.classList.toggle('open');
@@ -549,6 +553,16 @@
         const textDiv = qs('.output-text', currentOutputItem);
         textDiv.classList.add('error');
       }
+      function setOutputTokens(promptTokens, completionTokens){
+        if (!currentOutputItem) return;
+        currentOutputItem.dataset.promptTokens = promptTokens;
+        currentOutputItem.dataset.completionTokens = completionTokens;
+        const tokensSpan = qs('.output-tokens', currentOutputItem);
+        if (tokensSpan) {
+          tokensSpan.textContent = `${promptTokens}+${completionTokens}=${promptTokens+completionTokens}`;
+          tokensSpan.style.display = 'inline';
+        }
+      }
 
       let running=false, aborter=null;
       el.clearOut.addEventListener('click', outputClear);
@@ -583,6 +597,8 @@
         aborter = new AbortController();
         let messages = [];
         let okCount = 0;
+        let totalPromptTokens = 0;
+        let totalCompletionTokens = 0;
         const extra = parseExtra(cfg.extraJson);
         for (let i=0;i<prompts.length;i++){
           const p = String(prompts[i]||'').trim(); if (!p) continue;
@@ -593,10 +609,11 @@
             let text = '';
             let retryCount = 0;
             let lastError = null;
+            let usage = null;
             const maxRetries = 3;
             while (retryCount < maxRetries) {
               try {
-                await chatRequestStream(cfg, req, aborter.signal, (chunk) => {
+                usage = await chatRequestStream(cfg, req, aborter.signal, (chunk) => {
                   text += chunk;
                   appendOutput(chunk);
                   el.outputList.scrollTop = el.outputList.scrollHeight;
@@ -614,9 +631,14 @@
             }
             if (lastError) throw lastError;
             flushOutput();
+            if (usage) {
+              totalPromptTokens += usage.prompt_tokens || 0;
+              totalCompletionTokens += usage.completion_tokens || 0;
+              setOutputTokens(usage.prompt_tokens || 0, usage.completion_tokens || 0);
+            }
             if (el.includeContext.checked) messages = [...req.messages, { role:'assistant', content:text }];
             okCount++;
-            el.status.textContent = `Step ${i+1} 用时 ${(Date.now()-started)/1000}s`;
+            el.status.textContent = `Step ${i+1} 用时 ${(Date.now()-started)/1000}s | 累计 ${totalPromptTokens}+${totalCompletionTokens}=${totalPromptTokens+totalCompletionTokens} tokens`;
           } catch (err) {
             if (err.name === 'AbortError') { el.status.textContent = '已停止'; break; }
             addErrorOutput();
@@ -630,7 +652,7 @@
           const statusSpan = qs('.output-status', currentOutputItem);
           if (statusSpan) statusSpan.style.display = 'none';
         }
-        el.status.textContent = `完成: 成功 ${okCount}/${prompts.length}`;
+        el.status.textContent = `完成: 成功 ${okCount}/${prompts.length} | 总计 ${totalPromptTokens}+${totalCompletionTokens}=${totalPromptTokens+totalCompletionTokens} tokens`;
         finish();
       }
 
@@ -656,11 +678,13 @@
         if (openaiLoaded && OpenAIClient) {
           const client = new OpenAIClient({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl || undefined, dangerouslyAllowBrowser: true });
           const stream = await client.chat.completions.create(payload, { signal });
+          let usage = null;
           for await (const event of stream) {
             const delta = event.choices?.[0]?.delta;
             if (delta?.content) onChunk(delta.content);
+            if (event.usage) usage = event.usage;
           }
-          return;
+          return usage;
         }
         const urlBase = (cfg.baseUrl || defaults.baseUrl);
         const url = /\/v1\/?$/.test(urlBase) ? joinUrl(urlBase, 'chat/completions') : joinUrl(urlBase, '/v1/chat/completions');
@@ -669,6 +693,7 @@
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
+        let usage = null;
         try {
           while (true) {
             const {done, value} = await reader.read();
@@ -682,6 +707,7 @@
                   const data = JSON.parse(line.slice(6));
                   const delta = data.choices?.[0]?.delta;
                   if (delta?.content) onChunk(delta.content);
+                  if (data.usage) usage = data.usage;
                 } catch (e) {}
               }
             }
@@ -694,12 +720,14 @@
                 const data = JSON.parse(line.slice(6));
                 const delta = data.choices?.[0]?.delta;
                 if (delta?.content) onChunk(delta.content);
+                if (data.usage) usage = data.usage;
               } catch (e) {}
             }
           }
         } finally {
           reader.releaseLock();
         }
+        return usage;
       }
 
       loadCfg();
