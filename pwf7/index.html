@@ -112,6 +112,7 @@
       .output-toggle { width:20px; height:20px; display:flex; align-items:center; justify-content:center; color:var(--muted); transition:transform .2s; }
       .output-toggle.open { transform:rotate(90deg); }
       .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; }
+      .output-status { color:var(--ok); font-size:11px; margin-left:8px; animation:pulse .8s ease-in-out infinite; }
       .output-actions { display:flex; gap:6px; }
       .output-content { display:none; margin-top:8px; }
       .output-content.open { display:block; }
@@ -194,7 +195,7 @@
               <button class="btn" id="stopBtn" disabled>停止</button>
               <button class="btn" id="clearOut">清屏</button>
               <button class="btn" id="fullscreenBtn">全屏</button>
-              <button class="btn" id="toggleMarkdown">原文</button>
+              <button class="btn" id="toggleCollapseBtn">折叠</button>
             </div>
             <div class="muted" id="runHint">准备就绪</div>
           </div>
@@ -264,11 +265,11 @@
         baseUrl: qs('#baseUrl'), apiKey: qs('#apiKey'), model: qs('#model'), temperature: qs('#temperature'), maxTokens: qs('#maxTokens'), extraJson: qs('#extraJson'),
         includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
         prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'), runAllBtn: qs('#runAllBtn'),
-        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), toggleMarkdown: qs('#toggleMarkdown'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
+        runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), toggleCollapseBtn: qs('#toggleCollapseBtn'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
         refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge')
       };
       const md = window.markdownit ? window.markdownit('default', { html: false, linkify: true, breaks: true }) : null;
-      let renderMarkdown = true;
+      let collapseMode = false;
 
       let openaiLoaded = false;
       let OpenAIClient = null;
@@ -457,7 +458,7 @@
         item.innerHTML = `
           <div class="output-header" data-toggle="true">
             <div class="output-toggle open">▶</div>
-            <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}</div>
+            <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}<span class="output-status" style="display:none">运行中...</span></div>
             <div class="output-actions">
               <button class="btn toggle-md-btn" data-action="toggle-md">原文</button>
               <button class="btn copy-btn" data-action="copy">复制</button>
@@ -473,6 +474,7 @@
         const content = qs('.output-content', item);
         const textContainer = qs('.output-text-container', item);
         const textDiv = qs('.output-text', item);
+        const statusSpan = qs('.output-status', item);
         const toggleMdBtn = qs('[data-action="toggle-md"]', item);
         const copyBtn = qs('[data-action="copy"]', item);
         let isMarkdown = true;
@@ -502,7 +504,20 @@
         });
         item.dataset.idx = promptIdx;
         item.dataset.markdown = true;
+        item.dataset.running = true;
+        statusSpan.style.display = 'inline';
         el.outputList.appendChild(item);
+        if (currentOutputItem) {
+          const oldStatus = qs('.output-status', currentOutputItem);
+          if (oldStatus) oldStatus.style.display = 'none';
+          currentOutputItem.dataset.running = false;
+          if (collapseMode) {
+            const oldToggle = qs('.output-toggle', currentOutputItem);
+            const oldContent = qs('.output-content', currentOutputItem);
+            oldToggle.classList.remove('open');
+            oldContent.classList.remove('open');
+          }
+        }
         currentOutputItem = item;
         currentOutputIdx = promptIdx;
         el.outputList.scrollTop = el.outputList.scrollHeight;
@@ -540,9 +555,21 @@
       el.stopBtn.addEventListener('click', ()=>{ if (aborter) aborter.abort(); });
       el.runBtn.addEventListener('click', runAll);
       el.runAllBtn.addEventListener('click', ()=> { setActiveTab('run'); runAll(); });
-      el.toggleMarkdown.addEventListener('click', ()=>{
-        renderMarkdown = !renderMarkdown;
-        el.toggleMarkdown.textContent = renderMarkdown ? '原文' : '渲染';
+      el.toggleCollapseBtn.addEventListener('click', ()=>{
+        collapseMode = !collapseMode;
+        el.toggleCollapseBtn.textContent = collapseMode ? '显示' : '折叠';
+        qsa('.output-item', el.outputList).forEach((item)=>{
+          const isRunning = item === currentOutputItem;
+          const toggle = qs('.output-toggle', item);
+          const content = qs('.output-content', item);
+          if (collapseMode && !isRunning) {
+            toggle.classList.remove('open');
+            content.classList.remove('open');
+          } else {
+            toggle.classList.add('open');
+            content.classList.add('open');
+          }
+        });
       });
 
       async function runAll(){
