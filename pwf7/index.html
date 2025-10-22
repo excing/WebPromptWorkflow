@@ -38,7 +38,7 @@
       .tab-btn.active { background:var(--accent); border-color:var(--accent); color:white; }
 
       main { padding:16px; max-width:1100px; margin:0 auto; }
-      #tab-run { display:flex; flex-direction:column; height:calc(100vh - 140px); }
+      #tab-run { flex-direction:column; height:calc(100vh - 140px); }
       #tab-run .card { display:flex; flex-direction:column; height:100%; }
       #tab-run .card .row:first-child { flex-shrink:0; }
       #tab-run .card .output-container { flex:1; display:flex; flex-direction:column; overflow:hidden; }
@@ -113,19 +113,24 @@
       .output-toggle.open { transform:rotate(90deg); }
       .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; }
       .output-actions { display:flex; gap:6px; }
-      .output-content { display:none; margin-top:8px; padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:300px; }
+      .output-content { display:none; margin-top:8px; }
       .output-content.open { display:block; }
-      .output-content code { background:rgba(0,0,0,.3); padding:1px 4px; border-radius:4px; font-size:12px; color:#a3b3cc; }
-      .output-content pre { background:rgba(0,0,0,.3); padding:8px; border-radius:4px; overflow:auto; margin:0; }
-      .output-content pre code { background:none; padding:0; color:#d7ffea; }
-      .output-content h1, .output-content h2, .output-content h3, .output-content h4, .output-content h5 { margin:8px 0 4px; font-weight:600; }
-      .output-content p { margin:4px 0; }
-      .output-content ul, .output-content ol { margin:4px 0; padding-left:20px; }
-      .output-content li { margin:2px 0; }
-      .output-content a { color:var(--accent); text-decoration:none; }
-      .output-content a:hover { text-decoration:underline; }
-      .output-content blockquote { border-left:3px solid var(--accent); padding-left:12px; margin:4px 0; color:var(--muted); }
+      .output-rendered { padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:300px; }
+      .output-raw { padding:8px; background:rgba(0,0,0,.2); border-radius:var(--radius-sm); overflow:auto; max-height:300px; white-space:pre-wrap; word-wrap:break-word; font-family:monospace; font-size:12px; color:#d7ffea; line-height:1.5; }
+      .output-rendered code { background:rgba(0,0,0,.3); padding:1px 4px; border-radius:4px; font-size:12px; color:#a3b3cc; }
+      .output-rendered pre { background:rgba(0,0,0,.3); padding:8px; border-radius:4px; overflow:auto; margin:0; }
+      .output-rendered pre code { background:none; padding:0; color:#d7ffea; }
+      .output-rendered h1, .output-rendered h2, .output-rendered h3, .output-rendered h4, .output-rendered h5 { margin:8px 0 4px; font-weight:600; }
+      .output-rendered p { margin:4px 0; }
+      .output-rendered ul, .output-rendered ol { margin:4px 0; padding-left:20px; }
+      .output-rendered li { margin:2px 0; }
+      .output-rendered a { color:var(--accent); text-decoration:none; }
+      .output-rendered a:hover { text-decoration:underline; }
+      .output-rendered blockquote { border-left:3px solid var(--accent); padding-left:12px; margin:4px 0; color:var(--muted); }
+      .output-text.error { color:var(--err); }
+      .output-text.success { color:var(--ok); }
       .copy-btn { padding:4px 8px; font-size:11px; }
+      .toggle-md-btn { padding:4px 8px; font-size:11px; }
 
       /* Prompts card footer sticky on mobile */
       .card .row.actions { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(to top, rgba(13,22,39,.95), rgba(13,22,39,.85), transparent); }
@@ -269,7 +274,7 @@
       let OpenAIClient = null;
       (async () => {
         try {
-          const mod = await import('https://cdn.jsdelivr.net/npm/openai@4.48.1/dist/index.mjs');
+          const mod = await import('https://cdn.jsdelivr.net/npm/openai@6.4.0/+esm');
           OpenAIClient = mod.default;
           openaiLoaded = true;
           el.sdkStatus.textContent = 'OpenAI JS: 已加载 (SDK)';
@@ -454,29 +459,49 @@
             <div class="output-toggle open">▶</div>
             <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}</div>
             <div class="output-actions">
+              <button class="btn toggle-md-btn" data-action="toggle-md">原文</button>
               <button class="btn copy-btn" data-action="copy">复制</button>
             </div>
           </div>
           <div class="output-content open">
-            <div class="output-text"></div>
+            <div class="output-text-container">
+              <div class="output-text output-rendered"></div>
+            </div>
           </div>`;
         const header = qs('.output-header', item);
         const toggle = qs('.output-toggle', item);
         const content = qs('.output-content', item);
+        const textContainer = qs('.output-text-container', item);
+        const textDiv = qs('.output-text', item);
+        const toggleMdBtn = qs('[data-action="toggle-md"]', item);
         const copyBtn = qs('[data-action="copy"]', item);
+        let isMarkdown = true;
         header.addEventListener('click', (e)=>{ 
-          if (e.target === copyBtn) return;
+          if (e.target.closest('[data-action]')) return;
           toggle.classList.toggle('open');
           content.classList.toggle('open');
         });
+        toggleMdBtn.addEventListener('click', ()=>{
+          isMarkdown = !isMarkdown;
+          toggleMdBtn.textContent = isMarkdown ? '原文' : '渲染';
+          const rawText = textDiv.dataset.raw || '';
+          if (isMarkdown && md) {
+            textDiv.className = 'output-text output-rendered';
+            textDiv.innerHTML = md.render(rawText);
+          } else {
+            textDiv.className = 'output-text output-raw';
+            textDiv.textContent = rawText;
+          }
+        });
         copyBtn.addEventListener('click', ()=>{
-          const text = qs('.output-text', item).textContent;
+          const text = textDiv.dataset.raw || '';
           navigator.clipboard.writeText(text).then(()=>{
             copyBtn.textContent = '已复制';
             setTimeout(()=>{ copyBtn.textContent = '复制'; }, 1500);
           });
         });
         item.dataset.idx = promptIdx;
+        item.dataset.markdown = true;
         el.outputList.appendChild(item);
         currentOutputItem = item;
         currentOutputIdx = promptIdx;
@@ -485,19 +510,29 @@
       function appendOutput(text){
         if (!currentOutputItem) return;
         const textDiv = qs('.output-text', currentOutputItem);
-        textDiv.textContent += text;
+        const rawText = (textDiv.dataset.raw || '') + text;
+        textDiv.dataset.raw = rawText;
+        const isMarkdown = currentOutputItem.dataset.markdown === 'true';
+        if (isMarkdown && md) {
+          textDiv.innerHTML = md.render(rawText);
+        } else {
+          textDiv.textContent = rawText;
+        }
       }
       function flushOutput(){
         if (!currentOutputItem) return;
         const textDiv = qs('.output-text', currentOutputItem);
-        const rawText = textDiv.textContent;
-        if (renderMarkdown && md) {
+        const rawText = textDiv.dataset.raw || '';
+        const isMarkdown = currentOutputItem.dataset.markdown === 'true';
+        if (isMarkdown && md) {
+          textDiv.className = 'output-text output-rendered';
           textDiv.innerHTML = md.render(rawText);
         }
-        const toggle = qs('.output-toggle', currentOutputItem);
-        const content = qs('.output-content', currentOutputItem);
-        toggle.classList.remove('open');
-        content.classList.remove('open');
+      }
+      function addErrorOutput(){
+        if (!currentOutputItem) return;
+        const textDiv = qs('.output-text', currentOutputItem);
+        textDiv.classList.add('error');
       }
 
       let running=false, aborter=null;
@@ -508,14 +543,6 @@
       el.toggleMarkdown.addEventListener('click', ()=>{
         renderMarkdown = !renderMarkdown;
         el.toggleMarkdown.textContent = renderMarkdown ? '原文' : '渲染';
-        qsa('.output-text', el.outputList).forEach((textDiv)=>{
-          const rawText = textDiv.textContent;
-          if (renderMarkdown && md) {
-            textDiv.innerHTML = md.render(rawText);
-          } else {
-            textDiv.textContent = rawText;
-          }
-        });
       });
 
       async function runAll(){
@@ -537,17 +564,37 @@
           const req = { model: cfg.model, messages: [...messages, { role:'user', content:p }], temperature: cfg.temperature, max_tokens: cfg.max_tokens, stream: true, ...extra };
           try {
             let text = '';
-            await chatRequestStream(cfg, req, aborter.signal, (chunk) => {
-              text += chunk;
-              appendOutput(chunk);
-              el.outputList.scrollTop = el.outputList.scrollHeight;
-            });
+            let retryCount = 0;
+            let lastError = null;
+            const maxRetries = 3;
+            while (retryCount < maxRetries) {
+              try {
+                await chatRequestStream(cfg, req, aborter.signal, (chunk) => {
+                  text += chunk;
+                  appendOutput(chunk);
+                  el.outputList.scrollTop = el.outputList.scrollHeight;
+                });
+                lastError = null;
+                break;
+              } catch (err) {
+                if (err.name === 'AbortError') throw err;
+                lastError = err;
+                retryCount++;
+                if (retryCount < maxRetries && openaiLoaded) {
+                  appendOutput(`\n[重试 ${retryCount}/${maxRetries-1}] ${err.message || err}\n`);
+                }
+              }
+            }
+            if (lastError) throw lastError;
             flushOutput();
             if (el.includeContext.checked) messages = [...req.messages, { role:'assistant', content:text }];
             okCount++;
             el.status.textContent = `Step ${i+1} 用时 ${(Date.now()-started)/1000}s`;
           } catch (err) {
             if (err.name === 'AbortError') { el.status.textContent = '已停止'; break; }
+            addErrorOutput();
+            appendOutput(`\n错误: ${err.message || err}`);
+            flushOutput();
             el.status.textContent = `错误: ${err.message || err}`;
             break;
           }
