@@ -171,10 +171,11 @@
 
       /* Export menu */
       .export-menu { 
-        position: absolute; right: 0; top: 100%; margin-top: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); 
+        position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); 
         box-shadow: 0 4px 6px rgba(0,0,0,.3); z-index: 10; min-width: 100px; overflow: hidden; display: none;
+        pointer-events: none; opacity: 0; transition: opacity 0.15s ease;
       }
-      .export-menu.show { display: block !important; }
+      .export-menu.show { display: block !important; pointer-events: auto; opacity: 1; }
       .export-item { 
         display: block; width: 100%; padding: 8px 12px; text-align: left; background: transparent; border: none; color: var(--fg); 
         cursor: pointer; transition: background .15s ease;
@@ -226,9 +227,9 @@
               <button class="btn" id="fullscreenBtn">⛶ <span class="btn-label">全屏</span></button>
               <button class="btn" id="toggleCollapseBtn">📋 <span class="btn-label">折叠</span></button>
               <div style="flex:1"></div>
-              <div style="display:flex; gap:6px">
+              <div style="position:relative">
                 <button class="btn" id="exportBtn">💾 <span class="btn-label">导出</span></button>
-                <div style="position:relative" id="exportMenu" class="export-menu">
+                <div id="exportMenu" class="export-menu">
                   <button class="export-item" data-format="json">JSON</button>
                   <button class="export-item" data-format="md">Markdown</button>
                   <button class="export-item" data-format="csv">CSV</button>
