@@ -169,6 +169,19 @@
         .modal-panel { width: 100vw; height: 85vh; border-radius: 12px 12px 0 0; }
       }
 
+      /* Export menu */
+      .export-menu { 
+        position: absolute; right: 0; top: 100%; margin-top: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); 
+        box-shadow: 0 4px 6px rgba(0,0,0,.3); z-index: 10; min-width: 100px; overflow: hidden;
+      }
+      .export-menu.show { display: block; }
+      .export-item { 
+        display: block; width: 100%; padding: 8px 12px; text-align: left; background: transparent; border: none; color: var(--fg); 
+        cursor: pointer; transition: background .15s ease;
+      }
+      .export-item:hover { background: rgba(91,156,255,.1); }
+      .export-item:active { background: rgba(91,156,255,.2); }
+
       @media (prefers-reduced-motion: reduce) {
         * { transition: none !important; animation: none !important; }
       }
@@ -212,6 +225,15 @@
               <button class="btn" id="clearOut">🗑️ <span class="btn-label">清屏</span></button>
               <button class="btn" id="fullscreenBtn">⛶ <span class="btn-label">全屏</span></button>
               <button class="btn" id="toggleCollapseBtn">📋 <span class="btn-label">折叠</span></button>
+              <div style="flex:1"></div>
+              <div style="display:flex; gap:6px">
+                <button class="btn" id="exportBtn">💾 <span class="btn-label">导出</span></button>
+                <div style="position:relative; display:none" id="exportMenu" class="export-menu">
+                  <button class="export-item" data-format="json">JSON</button>
+                  <button class="export-item" data-format="md">Markdown</button>
+                  <button class="export-item" data-format="csv">CSV</button>
+                </div>
+              </div>
             </div>
             <div class="muted" id="runHint">准备就绪</div>
           </div>
@@ -282,7 +304,7 @@
         includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
         prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'), runAllBtn: qs('#runAllBtn'),
         runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), toggleCollapseBtn: qs('#toggleCollapseBtn'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
-        refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge')
+        refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge'), exportBtn: qs('#exportBtn'), exportMenu: qs('#exportMenu')
       };
       const md = window.markdownit ? window.markdownit('default', { html: false, linkify: true, breaks: true }) : null;
       let collapseMode = false;
@@ -605,6 +627,89 @@
             toggle.classList.add('open');
             content.classList.add('open');
           }
+        });
+      });
+
+      // Export functionality
+      function collectOutputData(){
+        const items = qsa('.output-item', el.outputList);
+        return items.map(item => {
+          const title = qs('.output-title', item).textContent.replace(/\s+$/,'');
+          const content = qs('.output-text', item).dataset.raw || '';
+          const model = item.dataset.model || '';
+          const promptTokens = Number(item.dataset.promptTokens) || 0;
+          const completionTokens = Number(item.dataset.completionTokens) || 0;
+          return { title, content, model, promptTokens, completionTokens, totalTokens: promptTokens + completionTokens };
+        });
+      }
+
+      function exportJSON(){
+        const data = {
+          timestamp: new Date().toISOString(),
+          config: { baseUrl: el.baseUrl.value, model: el.model.value, temperature: Number(el.temperature.value), maxTokens: Number(el.maxTokens.value) },
+          outputs: collectOutputData()
+        };
+        const json = JSON.stringify(data, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        downloadFile(blob, `outputs_${Date.now()}.json`);
+      }
+
+      function exportMarkdown(){
+        const data = collectOutputData();
+        let md = `# Prompt 运行结果\n\n**生成时间**: ${new Date().toLocaleString()}\n**模型**: ${el.model.value}\n**温度**: ${el.temperature.value}\n\n`;
+        data.forEach(item => {
+          md += `## ${item.title}\n\n`;
+          md += `${item.content}\n\n`;
+          if (item.model || item.promptTokens) {
+            md += `---\n**模型**: ${item.model} | **Tokens**: ${item.promptTokens}+${item.completionTokens}=${item.totalTokens}\n\n`;
+          }
+        });
+        const blob = new Blob([md], { type: 'text/markdown' });
+        downloadFile(blob, `outputs_${Date.now()}.md`);
+      }
+
+      function exportCSV(){
+        const data = collectOutputData();
+        const headers = ['序号', '标题', '输出内容', '模型', 'Prompt Tokens', 'Completion Tokens', '总 Tokens'];
+        const rows = data.map((item, i) => [
+          i + 1,
+          `"${item.title.replace(/"/g, '""')}"`,
+          `"${item.content.replace(/"/g, '""').replace(/\n/g, '\\n')}"`,
+          item.model,
+          item.promptTokens,
+          item.completionTokens,
+          item.totalTokens
+        ]);
+        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        downloadFile(blob, `outputs_${Date.now()}.csv`);
+      }
+
+      function downloadFile(blob, filename){
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+      }
+
+      el.exportBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        el.exportMenu.classList.toggle('show');
+      });
+
+      document.addEventListener('click', ()=>{ el.exportMenu.classList.remove('show'); });
+
+      qsa('.export-item').forEach(btn => {
+        btn.addEventListener('click', (e)=>{
+          e.stopPropagation();
+          const format = e.target.dataset.format;
+          if (format === 'json') exportJSON();
+          else if (format === 'md') exportMarkdown();
+          else if (format === 'csv') exportCSV();
+          el.exportMenu.classList.remove('show');
         });
       });
 
