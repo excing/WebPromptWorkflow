@@ -172,9 +172,9 @@
       /* Export menu */
       .export-menu { 
         position: absolute; right: 0; top: 100%; margin-top: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); 
-        box-shadow: 0 4px 6px rgba(0,0,0,.3); z-index: 10; min-width: 100px; overflow: hidden;
+        box-shadow: 0 4px 6px rgba(0,0,0,.3); z-index: 10; min-width: 100px; overflow: hidden; display: none;
       }
-      .export-menu.show { display: block; }
+      .export-menu.show { display: block !important; }
       .export-item { 
         display: block; width: 100%; padding: 8px 12px; text-align: left; background: transparent; border: none; color: var(--fg); 
         cursor: pointer; transition: background .15s ease;
@@ -228,7 +228,7 @@
               <div style="flex:1"></div>
               <div style="display:flex; gap:6px">
                 <button class="btn" id="exportBtn">💾 <span class="btn-label">导出</span></button>
-                <div style="position:relative; display:none" id="exportMenu" class="export-menu">
+                <div style="position:relative" id="exportMenu" class="export-menu">
                   <button class="export-item" data-format="json">JSON</button>
                   <button class="export-item" data-format="md">Markdown</button>
                   <button class="export-item" data-format="csv">CSV</button>
@@ -700,17 +700,21 @@
         el.exportMenu.classList.toggle('show');
       });
 
-      document.addEventListener('click', ()=>{ el.exportMenu.classList.remove('show'); });
-
-      qsa('.export-item').forEach(btn => {
-        btn.addEventListener('click', (e)=>{
-          e.stopPropagation();
-          const format = e.target.dataset.format;
-          if (format === 'json') exportJSON();
-          else if (format === 'md') exportMarkdown();
-          else if (format === 'csv') exportCSV();
+      document.addEventListener('click', (e)=>{
+        if (el.exportMenu && !el.exportMenu.contains(e.target) && e.target !== el.exportBtn) {
           el.exportMenu.classList.remove('show');
-        });
+        }
+      });
+
+      el.exportMenu.addEventListener('click', (e)=>{
+        const btn = e.target.closest('.export-item');
+        if (!btn) return;
+        e.stopPropagation();
+        const format = btn.dataset.format;
+        if (format === 'json') exportJSON();
+        else if (format === 'md') exportMarkdown();
+        else if (format === 'csv') exportCSV();
+        el.exportMenu.classList.remove('show');
       });
 
       async function runAll(){
