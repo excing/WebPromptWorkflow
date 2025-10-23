@@ -206,13 +206,28 @@
     <main>
       <section id="tab-prompts" class="tab active">
         <div class="card">
-          <h3>Prompts</h3>
-          <div class="list" id="prompts"></div>
-          <div class="row actions" style="margin-top:10px">
-            <button class="btn" id="addPrompt">➕ <span class="btn-label">新增</span></button>
-            <button class="btn danger" id="clearPrompts">🗑️ <span class="btn-label">清空</span></button>
-            <div style="flex:1"></div>
-            <button class="btn primary" id="runAllBtn">▶️ <span class="btn-label">运行全部</span></button>
+          <div class="row" style="margin-bottom:12px; justify-content:space-between; align-items:center">
+            <div style="flex:1">
+              <h3 style="margin:0">Workflows</h3>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn" id="newWorkflowBtn">➕ <span class="btn-label">新建</span></button>
+              <button class="btn danger" id="delWorkflowBtn">🗑️ <span class="btn-label">删除</span></button>
+              <button class="btn" id="renameWorkflowBtn">✏️ <span class="btn-label">重命名</span></button>
+            </div>
+          </div>
+          <div style="margin-bottom:12px">
+            <select id="workflowSelect" style="width:100%"></select>
+          </div>
+          <div style="border-top:1px solid var(--border); padding-top:12px">
+            <h3 style="margin:4px 0 12px">Prompts</h3>
+            <div class="list" id="prompts"></div>
+            <div class="row actions" style="margin-top:10px">
+              <button class="btn" id="addPrompt">➕ <span class="btn-label">新增</span></button>
+              <button class="btn danger" id="clearPrompts">🗑️ <span class="btn-label">清空</span></button>
+              <div style="flex:1"></div>
+              <button class="btn primary" id="runAllBtn">▶️ <span class="btn-label">运行全部</span></button>
+            </div>
           </div>
         </div>
       </section>
@@ -298,15 +313,17 @@
       const qs = (s, r=document)=>r.querySelector(s);
       const qsa = (s, r=document)=>Array.from(r.querySelectorAll(s));
 
-      const LS_KEYS = { cfg:'pwf7_cfg', prompts:'pwf7_prompts', tab:'pwf7_tab' };
+      const LS_KEYS = { cfg:'pwf7_cfg', workflows:'pwf7_workflows', tab:'pwf7_tab' };
       const defaults = { baseUrl:'https://api.openai.com/v1', apiKey:'', model:'gpt-4o-mini', temperature:1, max_tokens:100000, extraJson:'{}', includeContext:true };
       const el = {
         baseUrl: qs('#baseUrl'), apiKey: qs('#apiKey'), model: qs('#model'), temperature: qs('#temperature'), maxTokens: qs('#maxTokens'), extraJson: qs('#extraJson'),
         includeContext: qs('#includeContext'), sdkStatus: qs('#sdkStatus'), cfgSaved: qs('#cfgSaved'),
         prompts: qs('#prompts'), addPrompt: qs('#addPrompt'), clearPrompts: qs('#clearPrompts'), runAllBtn: qs('#runAllBtn'),
         runBtn: qs('#runBtn'), stopBtn: qs('#stopBtn'), clearOut: qs('#clearOut'), fullscreenBtn: qs('#fullscreenBtn'), toggleCollapseBtn: qs('#toggleCollapseBtn'), outputList: qs('#outputList'), status: qs('#status'), runHint: qs('#runHint'),
-        refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge'), exportBtn: qs('#exportBtn'), exportMenu: qs('#exportMenu')
+        refreshModels: qs('#refreshModels'), runningBadge: qs('#runningBadge'), exportBtn: qs('#exportBtn'), exportMenu: qs('#exportMenu'),
+        workflowSelect: qs('#workflowSelect'), newWorkflowBtn: qs('#newWorkflowBtn'), delWorkflowBtn: qs('#delWorkflowBtn'), renameWorkflowBtn: qs('#renameWorkflowBtn')
       };
+      let currentWorkflowId = null;
       const md = window.markdownit ? window.markdownit('default', { html: false, linkify: true, breaks: true }) : null;
       let collapseMode = false;
 
@@ -358,9 +375,39 @@
       }
       const saveCfgDebounced = debounce(saveCfg, 300);
 
+      function getWorkflowsData() {
+        let data = { workflows: [], current: null };
+        try { data = JSON.parse(localStorage.getItem(LS_KEYS.workflows) || '{}'); } catch {}
+        if (!data.workflows) data.workflows = [];
+        if (!Array.isArray(data.workflows)) data.workflows = [];
+        if (data.workflows.length === 0) {
+          data.workflows = [{ id: 'default', name: '默认工作流', prompts: ['在这里添加你的第一个 Prompt'] }];
+          data.current = 'default';
+        }
+        if (!data.current) data.current = data.workflows[0]?.id || 'default';
+        return data;
+      }
+      function saveWorkflowsData(data) {
+        localStorage.setItem(LS_KEYS.workflows, JSON.stringify(data));
+      }
+      function getCurrentWorkflow() {
+        const data = getWorkflowsData();
+        return data.workflows.find(w => w.id === currentWorkflowId) || data.workflows[0];
+      }
+      function updateWorkflowsUI() {
+        const data = getWorkflowsData();
+        el.workflowSelect.innerHTML = '';
+        data.workflows.forEach(w => {
+          const opt = document.createElement('option');
+          opt.value = w.id;
+          opt.textContent = w.name;
+          opt.selected = w.id === currentWorkflowId;
+          el.workflowSelect.appendChild(opt);
+        });
+      }
       function loadPrompts() {
-        let arr = [];
-        try { arr = JSON.parse(localStorage.getItem(LS_KEYS.prompts) || '[]'); } catch {}
+        const wf = getCurrentWorkflow();
+        let arr = wf.prompts || [];
         if (!Array.isArray(arr)) arr = [];
         if (arr.length === 0) arr = ['在这里添加你的第一个 Prompt'];
         el.prompts.innerHTML = '';
@@ -368,7 +415,10 @@
       }
       function savePrompts() {
         const arr = qsa('.prompt-item textarea', el.prompts).map(t => t.value);
-        localStorage.setItem(LS_KEYS.prompts, JSON.stringify(arr));
+        const data = getWorkflowsData();
+        const wf = data.workflows.find(w => w.id === currentWorkflowId);
+        if (wf) wf.prompts = arr;
+        saveWorkflowsData(data);
         return arr;
       }
       function addPrompt(text='') {
@@ -433,6 +483,56 @@
       el.clearPrompts.addEventListener('click', ()=>{
         if (!confirm('确认清空全部 Prompts？')) return;
         el.prompts.innerHTML=''; addPrompt(''); savePrompts();
+      });
+
+      // Workflow management
+      function switchWorkflow(workflowId) {
+        savePrompts();
+        currentWorkflowId = workflowId;
+        const data = getWorkflowsData();
+        data.current = workflowId;
+        saveWorkflowsData(data);
+        loadPrompts();
+        updateWorkflowsUI();
+      }
+
+      el.workflowSelect.addEventListener('change', (e)=> switchWorkflow(e.target.value));
+
+      el.newWorkflowBtn.addEventListener('click', ()=>{
+        const name = prompt('输入新工作流名称:');
+        if (!name || !name.trim()) return;
+        const id = 'wf_' + Date.now();
+        const data = getWorkflowsData();
+        data.workflows.push({ id, name: name.trim(), prompts: ['在这里添加你的第一个 Prompt'] });
+        data.current = id;
+        saveWorkflowsData(data);
+        currentWorkflowId = id;
+        updateWorkflowsUI();
+        loadPrompts();
+      });
+
+      el.delWorkflowBtn.addEventListener('click', ()=>{
+        if (el.workflowSelect.options.length <= 1) { alert('至少需要保留一个工作流'); return; }
+        if (!confirm('确认删除该工作流？此操作不可撤销')) return;
+        const data = getWorkflowsData();
+        const idx = data.workflows.findIndex(w => w.id === currentWorkflowId);
+        if (idx >= 0) data.workflows.splice(idx, 1);
+        data.current = data.workflows[0]?.id || 'default';
+        saveWorkflowsData(data);
+        currentWorkflowId = data.current;
+        updateWorkflowsUI();
+        loadPrompts();
+      });
+
+      el.renameWorkflowBtn.addEventListener('click', ()=>{
+        const wf = getCurrentWorkflow();
+        const newName = prompt('输入新名称:', wf.name);
+        if (!newName || !newName.trim() || newName === wf.name) return;
+        const data = getWorkflowsData();
+        const w = data.workflows.find(x => x.id === currentWorkflowId);
+        if (w) w.name = newName.trim();
+        saveWorkflowsData(data);
+        updateWorkflowsUI();
       });
 
       // Fullscreen toggle
@@ -877,6 +977,9 @@
       }
 
       loadCfg();
+      const initData = getWorkflowsData();
+      currentWorkflowId = initData.current;
+      updateWorkflowsUI();
       loadPrompts();
       validateExtraJson();
       try { const savedTab = localStorage.getItem(LS_KEYS.tab); if (savedTab) setActiveTab(savedTab); } catch {}
