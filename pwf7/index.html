@@ -635,7 +635,16 @@
       function collectOutputData(){
         const items = qsa('.output-item', el.outputList);
         return items.map(item => {
-          const title = qs('.output-title', item).textContent.replace(/\s+$/,'');
+          const titleEl = qs('.output-title', item);
+          const titleText = titleEl.textContent;
+          const statusSpan = qs('.output-status', titleEl);
+          const infoSpan = qs('.output-info', titleEl);
+          const statusText = statusSpan ? statusSpan.textContent : '';
+          const infoText = infoSpan ? infoSpan.textContent : '';
+          let title = titleText;
+          if (statusText) title = title.replace(statusText, '');
+          if (infoText) title = title.replace(infoText, '');
+          title = title.replace(/\s+$/,'');
           const content = qs('.output-text', item).dataset.raw || '';
           const model = item.dataset.model || '';
           const promptTokens = Number(item.dataset.promptTokens) || 0;
