@@ -3,23 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Prompt 链验证 - AI 提示词工作流工具</title>
-    <meta name="description" content="Prompt 链验证是一个强大的 AI 提示词工作流管理工具。支持创建、编辑、运行多个 Prompt 工作流，集成 OpenAI API，支持变量替换、上下文传递、结果导出等功能。" />
+    <title>Prompt 工作流 - AI 提示词工作流工具</title>
+    <meta name="description" content="Prompt 工作流是一个强大的 AI 提示词工作流管理工具。支持创建、编辑、运行多个 Prompt 工作流，集成 OpenAI API，支持变量替换、上下文传递、结果导出等功能。" />
     <meta name="keywords" content="Prompt,AI,工作流,OpenAI,提示词,ChatGPT,链式调用,验证工具" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="theme-color" content="#0f1117" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Prompt 链验证 - AI 提示词工作流工具" />
+    <meta property="og:title" content="Prompt 工作流 - AI 提示词工作流工具" />
     <meta property="og:description" content="管理和验证 AI 提示词工作流，支持 OpenAI API 集成、变量管理、结果导出" />
     <meta property="og:url" content="https://example.com" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Prompt 链验证 - AI 提示词工作流工具" />
+    <meta name="twitter:title" content="Prompt 工作流 - AI 提示词工作流工具" />
     <meta name="twitter:description" content="强大的 AI 提示词工作流管理和验证工具" />
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "Prompt 链验证",
+      "name": "Prompt 工作流",
       "description": "AI 提示词工作流管理和验证工具",
       "url": "https://example.com",
       "applicationCategory": "Productivity",
@@ -228,7 +228,7 @@
   </head>
   <body>
     <header role="banner">
-      <div class="title" id="appTitle">Prompt 链验证</div>
+      <div class="title" id="appTitle">Prompt 工作流</div>
       <div style="display:flex; align-items:center; gap:16px">
         <div class="running-badge" id="runningBadge">
           <div class="running-dot"></div>
@@ -360,7 +360,7 @@
       <noscript>
         <div style="padding: 20px; background: #1a2332; border: 1px solid #3a4a5c; border-radius: 8px; margin-top: 20px; color: #e6edf3;">
           <h2 style="margin-top: 0;">需要启用 JavaScript</h2>
-          <p>Prompt 链验证工具是一个基于 Web 的交互式 AI 提示词工作流管理应用，需要 JavaScript 支持才能正常运行。</p>
+          <p>Prompt 工作流工具是一个基于 Web 的交互式 AI 提示词工作流管理应用，需要 JavaScript 支持才能正常运行。</p>
           <p>功能包括：</p>
           <ul>
             <li>创建和管理多个 Prompt 工作流</li>
@@ -378,7 +378,7 @@
       const qsa = (s, r=document)=>Array.from(r.querySelectorAll(s));
 
       function updatePageMeta(workflowName, promptsCount) {
-        const title = `${workflowName || 'Prompt 链验证'} - AI 提示词工作流工具`;
+        const title = `${workflowName || 'Prompt 工作流'} - AI 提示词工作流工具`;
         document.title = title;
         
         let descMeta = document.querySelector('meta[name="description"]');
