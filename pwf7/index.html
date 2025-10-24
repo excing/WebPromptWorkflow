@@ -152,6 +152,7 @@
       .output-item { border-bottom:1px solid var(--border); padding:12px 0; }
       .output-item:last-child { border-bottom:none; }
       .output-header { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+      .output-header.sticky { position:sticky; top:0px; background:var(--surface); z-index:5; padding:8px 0; border-bottom:1px solid var(--border); }
       .output-toggle { width:20px; height:20px; display:flex; align-items:center; justify-content:center; color:var(--muted); transition:transform .2s; }
       .output-toggle.open { transform:rotate(90deg); }
       .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; }
@@ -820,6 +821,8 @@
           const oldStatus = qs('.output-status', currentOutputItem);
           if (oldStatus) oldStatus.style.display = 'none';
           currentOutputItem.dataset.running = false;
+          const oldHeader = qs('.output-header', currentOutputItem);
+          if (oldHeader) oldHeader.classList.remove('sticky');
           if (collapseMode) {
             const oldToggle = qs('.output-toggle', currentOutputItem);
             const oldContent = qs('.output-content', currentOutputItem);
@@ -827,6 +830,8 @@
             oldContent.classList.remove('open');
           }
         }
+        const newHeader = qs('.output-header', item);
+        if (newHeader) newHeader.classList.add('sticky');
         currentOutputItem = item;
         currentOutputIdx = promptIdx;
         el.outputList.scrollTop = el.outputList.scrollHeight;
@@ -1072,6 +1077,8 @@
         if (currentOutputItem) {
           const statusSpan = qs('.output-status', currentOutputItem);
           if (statusSpan) statusSpan.style.display = 'none';
+          const header = qs('.output-header', currentOutputItem);
+          if (header) header.classList.remove('sticky');
         }
         el.status.textContent = `完成: 成功 ${okCount}/${prompts.length} | 总计 ${totalPromptTokens}+${totalCompletionTokens}=${totalPromptTokens+totalCompletionTokens} tokens`;
         finish();
