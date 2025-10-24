@@ -220,11 +220,11 @@
             <select id="workflowSelect" style="width:100%"></select>
           </div>
           <div style="border-top:1px solid var(--border); padding-top:12px; margin-bottom:12px">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
               <h3 style="margin:4px 0">Variables</h3>
               <button class="btn" id="addVarBtn">➕ <span class="btn-label">新增变量</span></button>
             </div>
-            <div id="variablesContainer" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px; margin-bottom:8px"></div>
+            <div id="variablesContainer" style="display:flex; flex-direction:column; gap:10px; margin-bottom:8px"></div>
           </div>
 
           <div style="border-top:1px solid var(--border); padding-top:12px">
@@ -440,13 +440,14 @@
         Object.entries(wf.variables || {}).forEach(([key, val]) => {
           const item = document.createElement('div');
           item.className = 'variable-item';
-          item.style.cssText = 'background:var(--input-bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px; display:flex; flex-direction:column; gap:4px';
+          item.style.cssText = 'background:var(--input-bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px; display:grid; grid-template-columns:1fr auto; gap:8px; align-items:start';
+          const safeVal = val.replace(/"/g, '&quot;');
           item.innerHTML = `
-            <div style="display:flex; gap:4px; align-items:center">
-              <input type="text" class="var-key" value="${key}" placeholder="变量名" readonly style="flex:1; font-size:11px; padding:4px"/>
-              <button class="btn" data-action="del-var" data-key="${key}" style="padding:2px 6px; font-size:10px">🗑️</button>
+            <div style="display:flex; flex-direction:column; gap:6px">
+              <div style="font-size:12px; color:#a3b3cc">${key}</div>
+              <input type="text" class="var-value" value="${safeVal}" placeholder="输入值" style="width:100%; font-size:13px; padding:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm)"/>
             </div>
-            <input type="text" class="var-value" value="${val}" placeholder="值" style="flex:1; font-size:11px; padding:4px"/>
+            <button class="btn" data-action="del-var" data-key="${key}" style="padding:6px 10px; font-size:12px">🗑️</button>
           `;
           el.variablesContainer.appendChild(item);
         });
@@ -458,8 +459,10 @@
         if (!wf) return;
         const vars = {};
         qsa('.variable-item', el.variablesContainer).forEach(item => {
-          const key = qs('.var-key', item).value.trim();
-          const value = qs('.var-value', item).value.trim();
+          const keyEl = item.querySelector('[data-action="del-var"]');
+          const key = keyEl ? keyEl.getAttribute('data-key') : '';
+          const valueEl = qs('.var-value', item);
+          const value = valueEl ? valueEl.value.trim() : '';
           if (key) vars[key] = value;
         });
         wf.variables = vars;
@@ -908,7 +911,9 @@
       function applyVariables(text, vars) {
         let result = text;
         Object.entries(vars || {}).forEach(([key, val]) => {
-          result = result.replace(new RegExp(`{{\\s*${key}\\s*}}`, 'g'), val);
+          const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const pattern = new RegExp(`\\{\\{\\s*${escapedKey}\\s*\\}\\}`, 'g');
+          result = result.replace(pattern, String(val));
         });
         return result;
       }
