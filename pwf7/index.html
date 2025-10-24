@@ -224,7 +224,9 @@
               <h3 style="margin:4px 0">Variables</h3>
               <button class="btn" id="addVarBtn">➕ <span class="btn-label">新增变量</span></button>
             </div>
-            <div id="variablesContainer" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px"></div>
+            <table id="variablesContainer" style="width:100%; border-collapse:collapse; margin-bottom:8px">
+              <tbody></tbody>
+            </table>
           </div>
 
           <div style="border-top:1px solid var(--border); padding-top:12px">
@@ -436,18 +438,26 @@
 
       function renderVariables() {
         const wf = getCurrentWorkflow();
-        el.variablesContainer.innerHTML = '';
+        const tbody = el.variablesContainer.querySelector('tbody');
+        tbody.innerHTML = '';
         Object.entries(wf.variables || {}).forEach(([key, val]) => {
-          const item = document.createElement('div');
-          item.className = 'variable-item';
-          item.style.cssText = 'background:rgba(91,156,255,.1); border:1px solid rgba(91,156,255,.3); border-radius:var(--radius); padding:0; display:inline-flex; align-items:center; height:32px';
+          const row = document.createElement('tr');
+          row.className = 'variable-row';
+          // row.style.cssText = 'border-bottom:1px solid var(--border)';
+          const safeKey = key.replace(/"/g, '&quot;');
           const safeVal = val.replace(/"/g, '&quot;');
-          item.innerHTML = `
-            <div style="padding:0 10px; font-size:12px; color:#cbd5e1; font-weight:500; white-space:nowrap">${key}:</div>
-            <input type="text" class="var-value" value="${safeVal}" placeholder="值" style="border:none; background:transparent; color:var(--fg); font-size:12px; padding:0 8px; outline:none; flex:1; min-width:80px; max-width:200px"/>
-            <button class="btn" data-action="del-var" data-key="${key}" style="background:transparent; border:none; color:var(--muted); padding:0 6px; font-size:12px; cursor:pointer; display:flex; align-items:center; transition:color .15s">✕</button>
+          row.innerHTML = `
+            <td style="padding:0; width:33%">
+              <input type="text" class="var-key" value="${safeKey}" placeholder="变量名" style="width:100%; border:1px solid var(--border); background:var(--input-bg); color:var(--fg); padding:6px 8px; border-radius:var(--radius-sm); font-size:12px; font-family:inherit"/>
+            </td>
+            <td style="padding:0; width:67%">
+              <input type="text" class="var-value" value="${safeVal}" placeholder="值" style="width:100%; border:1px solid var(--border); background:var(--input-bg); color:var(--fg); padding:6px 8px; border-radius:var(--radius-sm); font-size:12px; font-family:inherit"/>
+            </td>
+            <td style="padding:0; text-align:center; width:40px">
+              <button class="btn" data-action="del-var" data-key="${key}" style="padding:4px 8px; font-size:12px; background:transparent; border:none; color:var(--muted); cursor:pointer; transition:color .15s">🗑️</button>
+            </td>
           `;
-          el.variablesContainer.appendChild(item);
+          tbody.appendChild(row);
         });
       }
 
@@ -456,10 +466,10 @@
         const wf = data.workflows.find(w => w.id === currentWorkflowId);
         if (!wf) return;
         const vars = {};
-        qsa('.variable-item', el.variablesContainer).forEach(item => {
-          const keyEl = item.querySelector('[data-action="del-var"]');
-          const key = keyEl ? keyEl.getAttribute('data-key') : '';
-          const valueEl = qs('.var-value', item);
+        qsa('.variable-row', el.variablesContainer).forEach(row => {
+          const keyEl = qs('.var-key', row);
+          const valueEl = qs('.var-value', row);
+          const key = keyEl ? keyEl.value.trim() : '';
           const value = valueEl ? valueEl.value.trim() : '';
           if (key) vars[key] = value;
         });
@@ -533,21 +543,30 @@
 
       // Variable management
       el.addVarBtn.addEventListener('click', ()=>{
-        const key = prompt('输入变量名 (例如: 主角):');
-        if (!key || !key.trim()) return;
         const data = getWorkflowsData();
         const wf = data.workflows.find(w => w.id === currentWorkflowId);
         if (wf) {
-          if (wf.variables[key.trim()]) { alert('变量已存在'); return; }
-          wf.variables[key.trim()] = '';
+          const newKey = `新变量${Object.keys(wf.variables).length + 1}`;
+          wf.variables[newKey] = '';
           saveWorkflowsData(data);
           renderVariables();
+          setTimeout(() => {
+            const rows = qsa('.variable-row', el.variablesContainer);
+            if (rows.length > 0) {
+              const lastRow = rows[rows.length - 1];
+              const keyInput = qs('.var-key', lastRow);
+              if (keyInput) keyInput.focus();
+            }
+          }, 0);
         }
       });
 
       el.variablesContainer.addEventListener('click', (e)=>{
         if (e.target.getAttribute('data-action') === 'del-var') {
-          const key = e.target.getAttribute('data-key');
+          const row = e.target.closest('.variable-row');
+          const keyEl = qs('.var-key', row);
+          const key = keyEl ? keyEl.value.trim() : '';
+          if (!key) return;
           if (!confirm(`确认删除变量"${key}"？`)) return;
           const data = getWorkflowsData();
           const wf = data.workflows.find(w => w.id === currentWorkflowId);
