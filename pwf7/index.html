@@ -224,7 +224,7 @@
               <h3 style="margin:4px 0">Variables</h3>
               <button class="btn" id="addVarBtn">➕ <span class="btn-label">新增变量</span></button>
             </div>
-            <div id="variablesContainer" style="display:flex; flex-direction:column; gap:10px; margin-bottom:8px"></div>
+            <div id="variablesContainer" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px"></div>
           </div>
 
           <div style="border-top:1px solid var(--border); padding-top:12px">
@@ -440,14 +440,12 @@
         Object.entries(wf.variables || {}).forEach(([key, val]) => {
           const item = document.createElement('div');
           item.className = 'variable-item';
-          item.style.cssText = 'background:var(--input-bg); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px; display:grid; grid-template-columns:1fr auto; gap:8px; align-items:start';
+          item.style.cssText = 'background:rgba(91,156,255,.1); border:1px solid rgba(91,156,255,.3); border-radius:var(--radius); padding:0; display:inline-flex; align-items:center; height:32px';
           const safeVal = val.replace(/"/g, '&quot;');
           item.innerHTML = `
-            <div style="display:flex; flex-direction:column; gap:6px">
-              <div style="font-size:12px; color:#a3b3cc">${key}</div>
-              <input type="text" class="var-value" value="${safeVal}" placeholder="输入值" style="width:100%; font-size:13px; padding:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm)"/>
-            </div>
-            <button class="btn" data-action="del-var" data-key="${key}" style="padding:6px 10px; font-size:12px">🗑️</button>
+            <div style="padding:0 10px; font-size:12px; color:#cbd5e1; font-weight:500; white-space:nowrap">${key}:</div>
+            <input type="text" class="var-value" value="${safeVal}" placeholder="值" style="border:none; background:transparent; color:var(--fg); font-size:12px; padding:0 8px; outline:none; flex:1; min-width:80px; max-width:200px"/>
+            <button class="btn" data-action="del-var" data-key="${key}" style="background:transparent; border:none; color:var(--muted); padding:0 6px; font-size:12px; cursor:pointer; display:flex; align-items:center; transition:color .15s">✕</button>
           `;
           el.variablesContainer.appendChild(item);
         });
