@@ -162,6 +162,8 @@
       .output-toggle { width:20px; height:20px; display:flex; align-items:center; justify-content:center; color:var(--muted); transition:transform .2s; }
       .output-toggle.open { transform:rotate(90deg); }
       .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; word-break: break-word; line-height: 1.5; }
+      .output-header:not(.expanded) .output-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .output-header.expanded .output-title { white-space: normal; }
       .output-status { color:var(--ok); font-size:11px; margin-left:8px; animation:pulse .8s ease-in-out infinite; }
       .output-info { color:var(--muted); font-size:11px; padding:8px; background:rgba(0,0,0,.15); border-radius:var(--radius-sm); margin-top:8px; border-top:1px solid var(--border); }
       .output-tokens { color:var(--muted); font-size:11px; margin-left:8px; }
@@ -929,7 +931,7 @@
         item.className = 'output-item';
         const escapedPrompt = promptText.replace(/</g, '&lt;').replace(/>/g, '&gt;');
         item.innerHTML = `
-          <div class="output-header" data-toggle="true">
+          <div class="output-header expanded" data-toggle="true">
             <div class="output-toggle open">▶</div>
             <div class="output-title">${promptIdx}. ${escapedPrompt}<span class="output-status" style="display:none">运行中...</span></div>
             <div class="output-actions">
@@ -959,6 +961,7 @@
           if (e.target.closest('[data-action]')) return;
           toggle.classList.toggle('open');
           content.classList.toggle('open');
+          header.classList.toggle('expanded');
         });
         toggleMdBtn.addEventListener('click', ()=>{
           isMarkdown = !isMarkdown;
@@ -995,6 +998,7 @@
             const oldContent = qs('.output-content', currentOutputItem);
             oldToggle.classList.remove('open');
             oldContent.classList.remove('open');
+            if (oldHeader) oldHeader.classList.remove('expanded');
           }
         }
         const newHeader = qs('.output-header', item);
@@ -1059,14 +1063,17 @@
         el.toggleCollapseBtn.innerHTML = collapseMode ? '📖 <span class="btn-label">显示</span>' : '📋 <span class="btn-label">折叠</span>';
         qsa('.output-item', el.outputList).forEach((item)=>{
           const isRunning = item === currentOutputItem;
+          const header = qs('.output-header', item);
           const toggle = qs('.output-toggle', item);
           const content = qs('.output-content', item);
           if (collapseMode && !isRunning) {
             toggle.classList.remove('open');
             content.classList.remove('open');
+            header.classList.remove('expanded');
           } else {
             toggle.classList.add('open');
             content.classList.add('open');
+            header.classList.add('expanded');
           }
         });
       });
