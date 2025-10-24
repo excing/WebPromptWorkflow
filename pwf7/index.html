@@ -963,7 +963,8 @@
           content.classList.toggle('open');
           header.classList.toggle('expanded');
         });
-        toggleMdBtn.addEventListener('click', ()=>{
+        toggleMdBtn.addEventListener('click', (e)=>{
+          e.stopPropagation();
           isMarkdown = !isMarkdown;
           toggleMdBtn.innerHTML = isMarkdown ? '📄 <span class="btn-label">原文</span>' : '</> <span class="btn-label">渲染</span>';
           const rawText = textDiv.dataset.raw || '';
@@ -975,7 +976,8 @@
             textDiv.textContent = rawText;
           }
         });
-        copyBtn.addEventListener('click', ()=>{
+        copyBtn.addEventListener('click', (e)=>{
+          e.stopPropagation();
           const text = textDiv.dataset.raw || '';
           navigator.clipboard.writeText(text).then(()=>{
             copyBtn.innerHTML = '✓ <span class="btn-label">已复制</span>';
