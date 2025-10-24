@@ -161,9 +161,9 @@
       .output-header.sticky { position:sticky; top:0px; background:var(--surface); z-index:5; padding:8px 0; border-bottom:1px solid var(--border); }
       .output-toggle { width:20px; height:20px; display:flex; align-items:center; justify-content:center; color:var(--muted); transition:transform .2s; }
       .output-toggle.open { transform:rotate(90deg); }
-      .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; }
+      .output-title { flex:1; font-weight:500; color:#cbd5e1; font-size:13px; word-break: break-word; line-height: 1.5; }
       .output-status { color:var(--ok); font-size:11px; margin-left:8px; animation:pulse .8s ease-in-out infinite; }
-      .output-info { color:var(--muted); font-size:11px; margin-left:8px; }
+      .output-info { color:var(--muted); font-size:11px; padding:8px; background:rgba(0,0,0,.15); border-radius:var(--radius-sm); margin-top:8px; border-top:1px solid var(--border); }
       .output-tokens { color:var(--muted); font-size:11px; margin-left:8px; }
       .output-actions { display:flex; gap:6px; }
       .output-content { display:none; margin-top:8px; }
@@ -927,10 +927,11 @@
       function addOutputItem(promptText, promptIdx){
         const item = document.createElement('div');
         item.className = 'output-item';
+        const escapedPrompt = promptText.replace(/</g, '&lt;').replace(/>/g, '&gt;');
         item.innerHTML = `
           <div class="output-header" data-toggle="true">
             <div class="output-toggle open">▶</div>
-            <div class="output-title">${promptIdx}. ${promptText.substring(0,50)}${promptText.length>50?'...':''}<span class="output-status" style="display:none">运行中...</span><span class="output-info" style="display:none"></span></div>
+            <div class="output-title">${promptIdx}. ${escapedPrompt}<span class="output-status" style="display:none">运行中...</span></div>
             <div class="output-actions">
               <button class="btn toggle-md-btn" data-action="toggle-md">📄 <span class="btn-label">原文</span></button>
               <button class="btn copy-btn" data-action="copy">📋 <span class="btn-label">复制</span></button>
@@ -940,6 +941,7 @@
             <div class="output-text-container">
               <div class="output-text output-rendered"></div>
             </div>
+            <div class="output-info" style="display:none"></div>
           </div>`;
         const header = qs('.output-header', item);
         const toggle = qs('.output-toggle', item);
@@ -947,7 +949,7 @@
         const textContainer = qs('.output-text-container', item);
         const textDiv = qs('.output-text', item);
         const statusSpan = qs('.output-status', item);
-        const infoSpan = qs('.output-info', item);
+        const infoSpan = qs('.output-info', content);
         const toggleMdBtn = qs('[data-action="toggle-md"]', item);
         const copyBtn = qs('[data-action="copy"]', item);
         let isMarkdown = true;
@@ -1036,18 +1038,14 @@
         currentOutputItem.dataset.duration = duration;
         const infoSpan = qs('.output-info', currentOutputItem);
         if (infoSpan) {
-          let info = '';
-          if (modelName) info += modelName;
-          if (duration) {
-            if (info) info += ' | ';
-            info += `${(duration / 1000).toFixed(2)}s`;
-          }
+          let infoParts = [];
+          if (modelName) infoParts.push(`模型: ${modelName}`);
+          if (duration) infoParts.push(`耗时: ${(duration / 1000).toFixed(2)}s`);
           if (promptTokens && completionTokens) {
-            if (info) info += ' | ';
-            info += `${promptTokens}+${completionTokens}=${promptTokens+completionTokens}`;
+            infoParts.push(`Tokens: ${promptTokens}+${completionTokens}=${promptTokens+completionTokens}`);
           }
-          infoSpan.textContent = info;
-          infoSpan.style.display = 'inline';
+          infoSpan.textContent = infoParts.join('  |  ');
+          infoSpan.style.display = infoParts.length > 0 ? 'block' : 'none';
         }
       }
 
@@ -1080,13 +1078,10 @@
           const titleEl = qs('.output-title', item);
           const titleText = titleEl.textContent;
           const statusSpan = qs('.output-status', titleEl);
-          const infoSpan = qs('.output-info', titleEl);
           const statusText = statusSpan ? statusSpan.textContent : '';
-          const infoText = infoSpan ? infoSpan.textContent : '';
           let title = titleText;
           if (statusText) title = title.replace(statusText, '');
-          if (infoText) title = title.replace(infoText, '');
-          title = title.replace(/\s+$/,'');
+          title = title.replace(/\s+$/,'').trim();
           const content = qs('.output-text', item).dataset.raw || '';
           const model = item.dataset.model || '';
           const promptTokens = Number(item.dataset.promptTokens) || 0;
