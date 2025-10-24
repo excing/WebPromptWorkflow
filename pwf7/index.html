@@ -67,7 +67,7 @@
       input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: var(--focus-ring); border-color:#2f4360; }
       [data-invalid="true"] { border-color: var(--err) !important; box-shadow: 0 0 0 2px rgba(239,68,68,.25) !important; }
 
-      textarea { min-height:84px; resize:vertical; }
+      textarea { min-height:84px; font-size: 14px; resize:vertical; }
       .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 
       .btn {
@@ -88,6 +88,7 @@
       .list { display:flex; flex-direction:column; gap:10px; }
       .prompt-item { display:grid; grid-template-columns: auto 1fr auto; gap:8px; align-items:start; background:var(--panel); border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px; }
       .prompt-idx { width:28px; text-align:center; color:#a3b3cc; padding-top:6px; }
+      /* 垂直布局 */
       .prompt-actions { display:flex; gap:6px; }
 
       .terminal {
@@ -443,15 +444,16 @@
         Object.entries(wf.variables || {}).forEach(([key, val]) => {
           const row = document.createElement('tr');
           row.className = 'variable-row';
-          // row.style.cssText = 'border-bottom:1px solid var(--border)';
+          row.style.cssText = 'border-bottom:4px solid #0000';
           const safeKey = key.replace(/"/g, '&quot;');
           const safeVal = val.replace(/"/g, '&quot;');
           row.innerHTML = `
             <td style="padding:0; width:33%">
-              <input type="text" class="var-key" value="${safeKey}" placeholder="变量名" style="width:100%; border:1px solid var(--border); background:var(--input-bg); color:var(--fg); padding:6px 8px; border-radius:var(--radius-sm); font-size:12px; font-family:inherit"/>
+              <input type="text" class="var-key" value="${safeKey}" placeholder="变量名" style="width:100%; border:1px solid var(--border); background:var(--input-bg); color:var(--fg); padding:6px 8px; border-radius:var(--radius-sm); font-size:14px; font-family:inherit"/>
             </td>
+            <td style="padding:0 2px; white-space:nowrap">:</td>
             <td style="padding:0; width:67%">
-              <input type="text" class="var-value" value="${safeVal}" placeholder="值" style="width:100%; border:1px solid var(--border); background:var(--input-bg); color:var(--fg); padding:6px 8px; border-radius:var(--radius-sm); font-size:12px; font-family:inherit"/>
+              <input type="text" class="var-value" value="${safeVal}" placeholder="值" style="width:100%; border:1px solid var(--border); background:var(--input-bg); color:var(--fg); padding:6px 8px; border-radius:var(--radius-sm); font-size:14px; font-family:inherit"/>
             </td>
             <td style="padding:0; text-align:center; width:40px">
               <button class="btn" data-action="del-var" data-key="${key}" style="padding:4px 8px; font-size:12px; background:transparent; border:none; color:var(--muted); cursor:pointer; transition:color .15s">🗑️</button>
@@ -546,7 +548,7 @@
         const data = getWorkflowsData();
         const wf = data.workflows.find(w => w.id === currentWorkflowId);
         if (wf) {
-          const newKey = `新变量${Object.keys(wf.variables).length + 1}`;
+          const newKey = "";
           wf.variables[newKey] = '';
           saveWorkflowsData(data);
           renderVariables();
@@ -566,8 +568,6 @@
           const row = e.target.closest('.variable-row');
           const keyEl = qs('.var-key', row);
           const key = keyEl ? keyEl.value.trim() : '';
-          if (!key) return;
-          if (!confirm(`确认删除变量"${key}"？`)) return;
           const data = getWorkflowsData();
           const wf = data.workflows.find(w => w.id === currentWorkflowId);
           if (wf) {
