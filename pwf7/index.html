@@ -12,6 +12,7 @@
     <meta property="og:title" content="Prompt 工作流 - AI 提示词工作流工具" />
     <meta property="og:description" content="管理和验证 AI 提示词工作流，支持 OpenAI API 集成、变量管理、结果导出" />
     <meta property="og:url" content="https://example.com" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Prompt 工作流 - AI 提示词工作流工具" />
     <meta name="twitter:description" content="强大的 AI 提示词工作流管理和验证工具" />
@@ -63,7 +64,12 @@
         border-bottom:1px solid var(--border); background:var(--surface); position:sticky; top:0; z-index:2;
         backdrop-filter: saturate(120%) blur(6px);
       }
-      header .title { font-weight:600; }
+      header .title { font-weight:600; display:flex; align-items:center; gap:8px; }
+      header .title .logo { width:28px; height:28px; flex-shrink:0; }
+      header .title .logo-text { white-space:nowrap; }
+      @media (max-width: 860px) {
+        header .title .logo-text { display:none; }
+      }
       .tabs { display:flex; gap:8px; }
       .tab-btn {
         background:#111a2e; color:var(--fg); border:1px solid var(--border); padding:8px 12px; border-radius:var(--radius-sm);
@@ -229,7 +235,10 @@
   </head>
   <body>
     <header role="banner">
-      <div class="title" id="appTitle">Prompt 工作流</div>
+      <div class="title" id="appTitle">
+        <img src="icon.svg" alt="Prompt Workflow" class="logo" />
+        <span class="logo-text">Prompt 工作流</span>
+      </div>
       <div style="display:flex; align-items:center; gap:16px">
         <div class="running-badge" id="runningBadge">
           <div class="running-dot"></div>
