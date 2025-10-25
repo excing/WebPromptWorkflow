@@ -16,6 +16,12 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Prompt 工作流 - AI 提示词工作流工具" />
     <meta name="twitter:description" content="强大的 AI 提示词工作流管理和验证工具" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Prompt 工作流" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -1628,6 +1634,24 @@
           closeModal();
         }
       });
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js').then((reg) => {
+            console.log('Service Worker registered:', reg);
+            reg.addEventListener('updatefound', () => {
+              const newWorker = reg.installing;
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  console.log('New Service Worker available, update ready');
+                }
+              });
+            });
+          }).catch((err) => {
+            console.warn('Service Worker registration failed:', err);
+          });
+        });
+      }
     </script>
   </body>
 </html>
